@@ -1,30 +1,48 @@
 @model Car
 @{
     var photo = Model.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
+    var url = Url.Action("Details", "Cars", new { id = Model.Id, slug = Model.Slug });
+    var eager = ViewData["Eager"] is true;
 }
-<div class="col">
-    <a asp-controller="Cars" asp-action="Details" asp-route-id="@Model.Id" asp-route-slug="@Model.Slug"
-       class="card h-100 text-decoration-none text-body shadow-sm">
-        <div class="position-relative">
-            <img src="@(photo?.Url ?? "/images/no-photo.svg")" class="card-img-top object-fit-cover"
-                 style="aspect-ratio: 4 / 3" alt="@Model.Title" loading="lazy">
-            @if (Model.Status == CarStatus.Reserved)
-            {
-                <span class="badge bg-warning text-dark position-absolute top-0 start-0 m-2">Reserved</span>
-            }
-            @if (Model.UlezCompliant)
-            {
-                <span class="badge bg-success position-absolute top-0 end-0 m-2">ULEZ</span>
-            }
-        </div>
-        <div class="card-body">
-            <h2 class="h6 card-title mb-1">@Model.Title</h2>
-            <p class="fs-5 fw-bold mb-2">@Model.PriceText</p>
-            <ul class="list-inline small text-muted mb-0">
-                <li class="list-inline-item">@Model.MileageText</li>
-                <li class="list-inline-item">@Model.FuelType.DisplayName()</li>
-                <li class="list-inline-item">@Model.Transmission.DisplayName()</li>
-            </ul>
-        </div>
+<article class="vcard">
+    <a href="@url" class="vcard-media" tabindex="-1" aria-hidden="true">
+        <img src="@(photo?.Url ?? "/images/no-photo.svg")" alt="@Model.Title" class="img-lazy"
+             loading="@(eager ? "eager" : "lazy")" decoding="async" width="800" height="600" data-fallback="/images/no-photo.svg" />
+        @if (Model.Photos.Count > 1)
+        {
+            <span class="vcard-photos"><i class="bi bi-camera me-1"></i>@Model.Photos.Count</span>
+        }
     </a>
-</div>
+    <div class="vcard-badges">
+        @if (Model.Featured)
+        {
+            <span class="vbadge vbadge-featured"><i class="bi bi-star-fill me-1"></i>Featured</span>
+        }
+        @if (Model.Status == CarStatus.Reserved)
+        {
+            <span class="vbadge vbadge-reserved">Reserved</span>
+        }
+        else if (Model.Status == CarStatus.Sold)
+        {
+            <span class="vbadge vbadge-sold">Sold</span>
+        }
+        @if (Model.UlezCompliant)
+        {
+            <span class="vbadge vbadge-new">ULEZ</span>
+        }
+    </div>
+    <div class="vcard-body">
+        <h3 class="vcard-title"><a href="@url">@Model.Year @Model.Make @Model.Model</a></h3>
+        <div class="vcard-sub">@(Model.Variant ?? Model.BodyType.DisplayName())@(Model.Colour is null ? "" : " · " + Model.Colour)</div>
+        <div class="vcard-specs">
+            <span><i class="bi bi-speedometer2"></i>@Model.MileageText</span>
+            <span><i class="bi bi-fuel-pump"></i>@Model.FuelType.DisplayName()</span>
+            <span><i class="bi bi-gear-wide-connected"></i>@Model.Transmission.DisplayName()</span>
+            <span><i class="bi bi-calendar3"></i>@Model.Year</span>
+        </div>
+        <div class="vcard-foot">
+            <div class="vcard-price">@Model.PriceText</div>
+            <a href="@url" class="btn btn-sm btn-outline-primary">View details</a>
+        </div>
+    </div>
+</article>

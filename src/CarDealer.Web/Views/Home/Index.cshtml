@@ -1,41 +1,203 @@
-@model List<Car>
+@model HomeViewModel
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @{
     var dealer = DealerSettings.Value;
     ViewData["Title"] = "Quality used cars";
     ViewData["Description"] = dealer.Tagline ?? $"Quality used cars for sale at {dealer.Name}. Browse our stock, see full MOT history and get in touch.";
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    int[] prices = [5000, 7500, 10000, 15000, 20000, 25000, 30000];
 }
 
-<section class="py-5 text-center bg-light rounded mb-4">
-    <h1 class="display-5 fw-bold">@dealer.Name</h1>
-    <p class="lead mb-4">@(dealer.Tagline ?? "Quality used cars, honestly priced.")</p>
-
-    <form method="get" asp-controller="Cars" asp-action="Index" class="d-flex justify-content-center gap-2 px-3">
-        <input class="form-control" style="max-width: 24rem" name="Keyword" placeholder="Search make or model" aria-label="Search make or model">
-        <button type="submit" class="btn btn-primary">Search</button>
-    </form>
-
-    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
-    {
-        <p class="mt-3 mb-0">Call us: <a href="tel:@dealer.PhoneLink">@dealer.Phone</a></p>
-    }
+<section class="hero">
+    <div class="container">
+        <div class="row">
+            <div class="col-lg-7">
+                <span class="hero-badge mb-4"><i class="bi bi-shield-check text-success"></i>Full MOT history &middot; Clear, honest prices</span>
+                <h1 class="mb-3">Find your next car at <span class="accent">@dealer.Name</span></h1>
+                <p class="lead mb-4">@(dealer.Tagline ?? "Hand-picked used cars, checked and fairly priced. See every car's MOT history before you visit.")</p>
+                <div class="d-flex flex-wrap gap-2 mb-5">
+                    <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
+                    <a href="#contact" class="btn btn-outline-light btn-lg">Talk to us</a>
+                </div>
+                <div class="hero-stats d-flex flex-wrap gap-5">
+                    <div class="stat"><strong>@Model.StockCount</strong><span>Cars in stock</span></div>
+                    <div class="stat"><strong>@Model.Makes.Count</strong><span>@(Model.Makes.Count == 1 ? "Make" : "Makes") available</span></div>
+                    @if (Model.LowestPrice is decimal from)
+                    {
+                        <div class="stat"><strong>@from.ToString("C0", uk)</strong><span>Prices from</span></div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <img src="~/images/hero-car.svg" alt="" class="hero-car" aria-hidden="true" />
 </section>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h4 mb-0">Latest cars</h2>
-    <a asp-controller="Cars" asp-action="Index">View all cars &rarr;</a>
+<div class="container">
+    <div class="search-panel">
+        <form asp-controller="Cars" asp-action="Index" method="get" class="row g-3 align-items-end" role="search" aria-label="Car search">
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="hs-make">Make</label>
+                <select class="form-select" id="hs-make" name="Make">
+                    <option value="">Any make</option>
+                    @foreach (var m in Model.Makes.OrderBy(m => m.Make))
+                    {
+                        <option value="@m.Make">@m.Make (@m.Count)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <label class="form-label" for="hs-keyword">Model or keyword</label>
+                <input class="form-control" id="hs-keyword" name="Keyword" placeholder="e.g. Golf, Qashqai" />
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="hs-price">Max price</label>
+                <select class="form-select" id="hs-price" name="MaxPrice">
+                    <option value="">No limit</option>
+                    @foreach (var p in prices)
+                    {
+                        <option value="@p">@(((decimal)p).ToString("C0", uk))</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2">
+                <label class="form-label" for="hs-fuel">Fuel</label>
+                <select class="form-select" id="hs-fuel" name="FuelType">
+                    <option value="">Any fuel</option>
+                    @foreach (var f in Enum.GetValues<FuelType>())
+                    {
+                        <option value="@f">@f.DisplayName()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-lg-2">
+                <button type="submit" class="btn btn-primary w-100 btn-lg" data-no-loading="1"><i class="bi bi-search me-2"></i>Search</button>
+            </div>
+        </form>
+    </div>
 </div>
 
-@if (Model.Count == 0)
+@if (Model.Featured.Count > 0)
 {
-    <div class="alert alert-info">New stock coming soon. Please check back or give us a call.</div>
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <div><div class="section-eyebrow">Hand-picked</div><h2>Featured cars</h2></div>
+                <a asp-controller="Cars" asp-action="Index" class="btn btn-light">View all <i class="bi bi-arrow-right ms-1"></i></a>
+            </div>
+            <div class="row g-4">
+                @foreach (var car in Model.Featured)
+                {
+                    <div class="col-sm-6 col-lg-3"><partial name="_CarCard" model="car" view-data='new ViewDataDictionary(ViewData) { ["Eager"] = true }' /></div>
+                }
+            </div>
+        </div>
+    </section>
 }
-else
-{
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
-        @foreach (var car in Model)
+
+<section class="section @(Model.Featured.Count > 0 ? "bg-white-section" : "")">
+    <div class="container">
+        <div class="section-head">
+            <div><div class="section-eyebrow">Just arrived</div><h2>Latest cars</h2></div>
+            <a asp-controller="Cars" asp-action="Index" class="btn btn-light">See all cars <i class="bi bi-arrow-right ms-1"></i></a>
+        </div>
+        @if (Model.Latest.Count == 0 && Model.Featured.Count == 0)
         {
-            <partial name="_CarCard" model="car" />
+            <div class="empty-state">
+                <i class="bi bi-car-front"></i>
+                <h3 class="h5 mt-3">New stock coming soon</h3>
+                <p class="text-muted-2 mb-0">Please check back shortly, or get in touch and tell us what you're looking for.</p>
+            </div>
+        }
+        else
+        {
+            <div class="row g-4">
+                @foreach (var car in Model.Latest)
+                {
+                    <div class="col-sm-6 col-lg-3"><partial name="_CarCard" model="car" /></div>
+                }
+            </div>
         }
     </div>
+</section>
+
+@if (Model.Makes.Count > 1)
+{
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <div><div class="section-eyebrow">Shop by make</div><h2>Browse by make</h2></div>
+            </div>
+            <div class="row g-3">
+                @foreach (var m in Model.Makes.Take(12))
+                {
+                    <div class="col-4 col-md-3 col-lg-2">
+                        <a class="tile" asp-controller="Cars" asp-action="Index" asp-route-Make="@m.Make">
+                            <div class="tile-logo"><span class="tile-monogram">@m.Make[..Math.Min(2, m.Make.Length)].ToUpperInvariant()</span></div>
+                            <div class="tile-name">@m.Make</div>
+                            <div class="tile-count">@m.Count in stock</div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
 }
+
+<section class="section bg-white-section">
+    <div class="container">
+        <div class="text-center mb-5">
+            <div class="section-eyebrow">Why @dealer.Name</div>
+            <h2>Buying a used car, made simple</h2>
+            <p class="text-muted-2 mx-auto" style="max-width:600px">No pressure - just good cars and straight answers.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-clipboard2-check"></i></div><h3>Full MOT history</h3><p class="mb-0 text-muted-2">See MOT results, advisories and recorded mileage on each car's page, from the official DVSA records.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-tag"></i></div><h3>Clear pricing</h3><p class="mb-0 text-muted-2">Every car is listed with its price, mileage and full specification up front.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-tree"></i></div><h3>ULEZ info</h3><p class="mb-0 text-muted-2">We show which cars are ULEZ compliant, so you can drive into clean air zones with confidence.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-headset"></i></div><h3>Friendly local team</h3><p class="mb-0 text-muted-2">Questions about a car, part-exchange or viewing? We're happy to help.</p></div></div>
+        </div>
+    </div>
+</section>
+
+<section class="section" id="contact">
+    <div class="container">
+        <div class="cta-band mb-5">
+            <div class="row align-items-center g-4 position-relative" style="z-index:1">
+                <div class="col-lg-8">
+                    <h2 class="mb-2">Ready to find your next car?</h2>
+                    <p class="mb-0 opacity-75">Browse @Model.StockCount @(Model.StockCount == 1 ? "car" : "cars") in stock, or tell us what you're looking for.</p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <a asp-controller="Cars" asp-action="Index" class="btn btn-light btn-lg text-ink">Browse cars</a>
+                </div>
+            </div>
+        </div>
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="section-eyebrow">Get in touch</div>
+                <h2 class="mb-3">Talk to our team</h2>
+                <p class="text-muted-2 mb-4">Have a question about a car, part-exchange or arranging a viewing? Send us a message and we'll get back to you quickly.</p>
+                <ul class="list-unstyled d-grid gap-3">
+                    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                    {
+                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-telephone"></i></span><div><div class="small text-muted-2">Call us</div><a class="fw-bold text-ink" href="tel:@dealer.PhoneLink">@dealer.Phone</a></div></li>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(dealer.Email))
+                    {
+                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-envelope"></i></span><div><div class="small text-muted-2">Email</div><a class="fw-bold text-ink" href="mailto:@dealer.Email">@dealer.Email</a></div></li>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(dealer.Address))
+                    {
+                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-geo-alt"></i></span><div><div class="small text-muted-2">Visit us</div><span class="fw-bold text-ink" style="white-space:pre-line">@dealer.Address</span></div></li>
+                    }
+                </ul>
+            </div>
+            <div class="col-lg-7">
+                <div class="detail-card mb-0">
+                    <partial name="_EnquiryForm" model="Model.Enquiry" />
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
