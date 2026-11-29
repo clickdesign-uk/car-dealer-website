@@ -1,10 +1,27 @@
 @model Car
+@using CarDealer.Web.Services
+@using CarDealer.Web.Services.VehicleData
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject SiteUrl SiteUrl
 @{
-    ViewData["Title"] = Model.Title + " - " + Model.PriceText;
     var dealer = DealerSettings.Value;
     var photos = Model.Photos.OrderBy(p => p.SortOrder).ToList();
-    var enquirySubject = Uri.EscapeDataString("Enquiry: " + Model.Title);
+    var mot = ViewData["Mot"] as MotHistory;
+    var enquiry = ViewData["Enquiry"] as EnquiryForm ?? new EnquiryForm { CarId = Model.Id };
+    var pageUrl = SiteUrl.Absolute(Context.Request, $"/cars/{Model.Id}/{Model.Slug}");
+    var imageUrls = photos.Select(p => SiteUrl.Absolute(Context.Request, p.Url)).ToList();
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+
+    ViewData["Title"] = Model.Title + " - " + Model.PriceText;
+    ViewData["Description"] = $"{Model.Title} for sale at {dealer.Name}: {Model.PriceText}, {Model.MileageText}, " +
+                              $"{Model.FuelType.DisplayName()}, {Model.Transmission.DisplayName()}.";
+    ViewData["Canonical"] = pageUrl;
+    ViewData["OgImage"] = imageUrls.FirstOrDefault();
+    ViewData["OgType"] = "product";
+}
+
+@section Head {
+    <script type="application/ld+json">@Html.Raw(StructuredData.ForCar(Model, pageUrl, imageUrls, dealer.Name))</script>
 }
 
 <nav aria-label="breadcrumb">
@@ -69,10 +86,7 @@
                 {
                     <a class="btn btn-primary btn-lg" href="tel:@dealer.PhoneLink">Call @dealer.Phone</a>
                 }
-                @if (!string.IsNullOrWhiteSpace(dealer.Email))
-                {
-                    <a class="btn btn-outline-primary" href="mailto:@(dealer.Email)?subject=@enquirySubject">Email about this car</a>
-                }
+                <a class="btn btn-outline-primary" href="#enquire">Send an enquiry</a>
             </div>
         }
 
@@ -104,6 +118,10 @@
                     <tr><th scope="row">Previous owners</th><td>@Model.PreviousOwners</td></tr>
                 }
                 <tr><th scope="row">ULEZ compliant</th><td>@(Model.UlezCompliant ? "Yes" : "No")</td></tr>
+                @if (mot?.CurrentExpiry is DateOnly expiry)
+                {
+                    <tr><th scope="row">MOT until</th><td>@expiry.ToString("d MMMM yyyy", uk)</td></tr>
+                }
             </tbody>
         </table>
     </div>
@@ -114,5 +132,70 @@
     <section class="mt-4">
         <h2 class="h5">Description</h2>
         <p style="white-space: pre-line">@Model.Description</p>
+    </section>
+}
+
+@if (mot is not null && mot.Tests.Count > 0)
+{
+    <section class="mt-4" aria-labelledby="mot-heading">
+        <h2 class="h5" id="mot-heading">MOT history</h2>
+        <p class="small text-muted mb-2">From the DVSA MOT history service. @mot.Tests.Count @(mot.Tests.Count == 1 ? "test" : "tests") on record.</p>
+        @if (mot.MileageWentDown)
+        {
+            <div class="alert alert-warning small py-2">The recorded mileage went down between two tests. Please ask us about this.</div>
+        }
+        <div class="accordion" id="motTests">
+            @for (var i = 0; i < mot.Tests.Count; i++)
+            {
+                var test = mot.Tests[i];
+                var notes = test.Defects;
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button @(i == 0 ? "" : "collapsed") py-2" type="button" data-bs-toggle="collapse"
+                                data-bs-target="#mot-@i" aria-expanded="@(i == 0 ? "true" : "false")" aria-controls="mot-@i">
+                            <span class="me-2 badge @(test.Passed ? "bg-success" : "bg-danger")">@(test.Passed ? "Pass" : "Fail")</span>
+                            <span class="me-3">@(test.CompletedDate?.ToString("d MMM yyyy", uk) ?? "Date unknown")</span>
+                            <span class="text-muted small">@test.OdometerText</span>
+                        </button>
+                    </h3>
+                    <div id="mot-@i" class="accordion-collapse collapse @(i == 0 ? "show" : "")" data-bs-parent="#motTests">
+                        <div class="accordion-body py-2 small">
+                            @if (test.ExpiryDate is DateOnly exp)
+                            {
+                                <p class="mb-1">Expiry date: @exp.ToString("d MMMM yyyy", uk)</p>
+                            }
+                            @if (notes.Count == 0)
+                            {
+                                <p class="mb-0 text-muted">No defects or advisories recorded.</p>
+                            }
+                            else
+                            {
+                                <ul class="mb-0">
+                                    @foreach (var d in notes)
+                                    {
+                                        <li>
+                                            <span class="badge @(d.IsAdvisory ? "bg-secondary" : "bg-warning text-dark")">@(d.Type.Length > 0 ? d.Type[..1] + d.Type[1..].ToLowerInvariant() : "Note")</span>
+                                            @d.Text
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@if (Model.Status != CarStatus.Sold)
+{
+    <section class="mt-5" id="enquire" aria-labelledby="enquire-heading">
+        <h2 class="h5" id="enquire-heading">Interested in this car?</h2>
+        <div class="row">
+            <div class="col-lg-7">
+                <partial name="_EnquiryForm" model="enquiry" />
+            </div>
+        </div>
     </section>
 }

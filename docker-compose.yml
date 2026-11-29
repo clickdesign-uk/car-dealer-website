@@ -1,0 +1,60 @@
+# Run the whole site (website + MySQL) with one command:
+#
+#   docker compose up --build
+#
+# Then open http://localhost:8080 and log in at /admin/login with ADMIN_EMAIL / ADMIN_PASSWORD.
+# Change the passwords below (or put them in a .env file next to this one) before using it for real.
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: car_dealer
+      MYSQL_USER: car_dealer
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me-db-password}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-me-root-password}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__Default: "Server=db;Port=3306;Database=car_dealer;User ID=car_dealer;Password=${DB_PASSWORD:-change-me-db-password};"
+      Database__ServerVersion: "8.0.36-mysql"
+      Dealer__Name: ${DEALER_NAME:-Demo Motors}
+      Dealer__Phone: ${DEALER_PHONE:-01234 567890}
+      Dealer__Email: ${DEALER_EMAIL:-sales@example.com}
+      Admin__Email: ${ADMIN_EMAIL:-admin@example.com}
+      Admin__Password: ${ADMIN_PASSWORD:-change-me-admin-password}
+      SampleData__Enabled: ${SAMPLE_DATA:-true}
+      # Optional extras - leave empty to switch off:
+      Dvla__ApiKey: ${DVLA_API_KEY:-}
+      Dvsa__ClientId: ${DVSA_CLIENT_ID:-}
+      Dvsa__ClientSecret: ${DVSA_CLIENT_SECRET:-}
+      Dvsa__TenantId: ${DVSA_TENANT_ID:-}
+      Dvsa__ApiKey: ${DVSA_API_KEY:-}
+      Smtp__Host: ${SMTP_HOST:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__From: ${SMTP_FROM:-}
+    volumes:
+      - uploads:/app/wwwroot/uploads
+      - keys:/home/app/.aspnet/DataProtection-Keys
+
+volumes:
+  db-data:
+  uploads:
+  keys:

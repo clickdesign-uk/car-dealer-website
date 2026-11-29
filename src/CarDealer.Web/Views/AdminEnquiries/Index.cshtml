@@ -1,0 +1,78 @@
+@model List<Enquiry>
+@{
+    ViewData["Title"] = "Admin - enquiries";
+    var all = ViewData["All"] is true;
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">Enquiries</h1>
+    <ul class="nav nav-pills">
+        <li class="nav-item"><a class="nav-link @(all ? "" : "active")" asp-action="Index">Not replied</a></li>
+        <li class="nav-item"><a class="nav-link @(all ? "active" : "")" asp-action="Index" asp-route-all="true">All</a></li>
+    </ul>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">@(all ? "No enquiries yet." : "You're all caught up - no enquiries waiting for a reply.")</div>
+}
+
+@foreach (var e in Model)
+{
+    var subject = Uri.EscapeDataString("Re: " + (e.CarTitle ?? "your enquiry"));
+    <div class="card mb-3 @(e.Handled ? "opacity-75" : "border-primary")">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <div>
+                    <strong>@e.Name</strong>
+                    <span class="text-muted small ms-2">@e.CreatedAt.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm", uk)</span>
+                    @if (e.Handled)
+                    {
+                        <span class="badge bg-success ms-1">Replied</span>
+                    }
+                </div>
+                <div class="small">
+                    @if (e.Car is not null)
+                    {
+                        <a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@e.Car.Id">@e.Car.Title</a>
+                    }
+                    else if (e.CarTitle is not null)
+                    {
+                        <span class="text-muted">@e.CarTitle (deleted)</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">General enquiry</span>
+                    }
+                </div>
+            </div>
+
+            <p class="my-2" style="white-space: pre-line">@e.Message</p>
+
+            <div class="d-flex flex-wrap gap-2 align-items-center small">
+                <a class="btn btn-sm btn-primary" href="mailto:@(e.Email)?subject=@subject">Reply by email</a>
+                @if (e.Phone is not null)
+                {
+                    <a class="btn btn-sm btn-outline-primary" href="tel:@e.Phone">Call @e.Phone</a>
+                }
+                <span class="text-muted">@e.Email</span>
+                @if (!e.EmailSent)
+                {
+                    <span class="text-muted">· not emailed (SMTP not set up)</span>
+                }
+                <div class="ms-auto d-flex gap-1">
+                    <form method="post" asp-action="ToggleHandled" asp-route-id="@e.Id" asp-route-all="@all">
+                        <button type="submit" class="btn btn-sm btn-outline-success">@(e.Handled ? "Mark not replied" : "Mark replied")</button>
+                    </form>
+                    <form method="post" asp-action="Delete" asp-route-id="@e.Id" asp-route-all="@all"
+                          onsubmit="return confirm('Delete this enquiry?')">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}

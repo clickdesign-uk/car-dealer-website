@@ -1,20 +1,51 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject CarDealer.Web.Services.SiteUrl SiteUrl
+@{
+    var dealer = DealerSettings.Value;
+    var title = ViewData["Title"] is string t && t.Length > 0 ? t + " - " + dealer.Name : dealer.Name;
+    var description = ViewData["Description"] as string
+                      ?? dealer.Tagline
+                      ?? $"Quality used cars for sale at {dealer.Name}.";
+    var canonical = ViewData["Canonical"] as string ?? SiteUrl.Absolute(Context.Request, Context.Request.Path);
+    var ogImage = ViewData["OgImage"] as string;
+    var isAdmin = Context.Request.Path.StartsWithSegments("/admin");
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - @DealerSettings.Value.Name</title>
+    <title>@title</title>
+    <meta name="description" content="@description" />
+    @if (isAdmin)
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
+    else
+    {
+        <link rel="canonical" href="@canonical" />
+        <meta property="og:site_name" content="@dealer.Name" />
+        <meta property="og:title" content="@title" />
+        <meta property="og:description" content="@description" />
+        <meta property="og:type" content="@(ViewData["OgType"] as string ?? "website")" />
+        <meta property="og:url" content="@canonical" />
+        @if (ogImage is not null)
+        {
+            <meta property="og:image" content="@ogImage" />
+            <meta name="twitter:card" content="summary_large_image" />
+        }
+    }
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/CarDealer.Web.styles.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
 <body>
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">@DealerSettings.Value.Name</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">@dealer.Name</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -27,16 +58,20 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Cars" asp-action="Index">Cars for sale</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Contact" asp-action="Index">Contact</a>
+                        </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-area="" asp-controller="AdminCars" asp-action="Index">Admin</a>
                             </li>
                         }
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
                     </ul>
+                    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                    {
+                        <a class="btn btn-sm btn-outline-primary" href="tel:@dealer.PhoneLink">Call @dealer.Phone</a>
+                    }
                 </div>
             </div>
         </nav>
@@ -47,10 +82,18 @@
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
+    <footer class="border-top text-muted small py-3 mt-4">
         <div class="container">
-            &copy; @DateTime.UtcNow.Year - @DealerSettings.Value.Name - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-            - <a asp-area="" asp-controller="AdminAccount" asp-action="Login">Dealer login</a>
+            <p class="mb-1">
+                &copy; @DateTime.UtcNow.Year @dealer.Name
+                - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                - <a asp-area="" asp-controller="Contact" asp-action="Index">Contact</a>
+                - <a asp-area="" asp-controller="AdminAccount" asp-action="Login">Dealer login</a>
+            </p>
+            @if (!string.IsNullOrWhiteSpace(dealer.FcaStatement))
+            {
+                <p class="mb-0">@dealer.FcaStatement</p>
+            }
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

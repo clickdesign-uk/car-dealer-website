@@ -1,6 +1,18 @@
+@inject CarDealer.Web.Data.AppDbContext Db
+@{
+    var newEnquiries = Db.Enquiries.Count(e => !e.Handled);
+}
 <nav class="d-flex flex-wrap gap-2 align-items-center mb-3 pb-2 border-bottom">
     <strong class="me-auto">Dealer admin</strong>
     <a class="btn btn-sm btn-outline-secondary" asp-controller="AdminCars" asp-action="Index">All cars</a>
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="AdminEnquiries" asp-action="Index">
+        Enquiries
+        @if (newEnquiries > 0)
+        {
+            <span class="badge bg-danger">@newEnquiries</span>
+        }
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="AdminImport" asp-action="Index">Import / export</a>
     <a class="btn btn-sm btn-primary" asp-controller="AdminCars" asp-action="Create">+ Add car</a>
     <form method="post" asp-controller="AdminAccount" asp-action="Logout" class="d-inline">
         <button type="submit" class="btn btn-sm btn-link">Log out</button>

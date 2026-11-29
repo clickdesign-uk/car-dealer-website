@@ -1,0 +1,15 @@
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@{
+    ViewData["Title"] = "Thank you";
+    var dealer = DealerSettings.Value;
+}
+
+<div class="py-5 text-center">
+    <h1 class="h3">Thanks, we've got your message</h1>
+    <p class="lead">We'll get back to you as soon as we can.</p>
+    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+    {
+        <p>In a hurry? Call us on <a href="tel:@dealer.PhoneLink">@dealer.Phone</a>.</p>
+    }
+    <a asp-controller="Cars" asp-action="Index" class="btn btn-primary mt-2">Back to the cars</a>
+</div>

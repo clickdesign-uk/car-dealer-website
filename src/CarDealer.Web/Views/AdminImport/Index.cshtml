@@ -1,0 +1,36 @@
+@{
+    ViewData["Title"] = "Admin - import / export";
+}
+
+<partial name="_AdminNav" />
+
+<h1 class="h4 mb-3">Import and export stock</h1>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="p-3 bg-light rounded">
+            <h2 class="h5">Import from a spreadsheet</h2>
+            <ol class="small">
+                <li>Download the <a asp-action="Template">CSV template</a> (or export your current stock below).</li>
+                <li>Fill it in with Excel, Numbers or Google Sheets, then save it as <strong>CSV</strong>.</li>
+                <li>Upload it here. Cars with a registration that's already on the site are <strong>updated</strong>
+                    (photos are kept); everything else is <strong>added</strong>.</li>
+            </ol>
+            <form method="post" enctype="multipart/form-data" asp-action="Import" class="d-flex flex-wrap gap-2">
+                <input type="file" name="file" accept=".csv,text/csv" required class="form-control" style="max-width: 24rem" aria-label="CSV file" />
+                <button type="submit" class="btn btn-primary">Import</button>
+            </form>
+            <p class="small text-muted mt-2 mb-0">
+                Required columns: Make, Model, Year, Price, Mileage. Fuel: Petrol, Diesel, Hybrid, Plug-in hybrid, Electric.
+                Gearbox: Manual or Automatic. Status: Draft, Available, Reserved or Sold.
+            </p>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="p-3 border rounded">
+            <h2 class="h5">Export</h2>
+            <p class="small">Download every car (including drafts and sold) as a CSV file, for backups or other websites.</p>
+            <a class="btn btn-outline-primary" asp-action="Export">Download stock CSV</a>
+        </div>
+    </div>
+</div>

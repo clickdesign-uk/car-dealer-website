@@ -1,0 +1,43 @@
+@model EnquiryForm
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@{
+    var dealer = DealerSettings.Value;
+    var car = ViewData["Car"] as Car;
+    ViewData["Title"] = car is null ? "Contact us" : "Enquire about " + car.Title;
+    ViewData["Description"] = $"Get in touch with {dealer.Name}.";
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <h1 class="h3 mb-3">@ViewData["Title"]</h1>
+        @if (car is not null)
+        {
+            <p>
+                <a asp-controller="Cars" asp-action="Details" asp-route-id="@car.Id" asp-route-slug="@car.Slug">@car.Title</a>
+                - @car.PriceText
+            </p>
+        }
+        <partial name="_EnquiryForm" model="Model" />
+    </div>
+    <div class="col-lg-5">
+        <div class="p-3 bg-light rounded">
+            <h2 class="h5">@dealer.Name</h2>
+            @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+            {
+                <p class="mb-1">Phone: <a href="tel:@dealer.PhoneLink">@dealer.Phone</a></p>
+            }
+            @if (!string.IsNullOrWhiteSpace(dealer.Email))
+            {
+                <p class="mb-1">Email: <a href="mailto:@dealer.Email">@dealer.Email</a></p>
+            }
+            @if (!string.IsNullOrWhiteSpace(dealer.Address))
+            {
+                <p class="mb-0" style="white-space: pre-line">@dealer.Address</p>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

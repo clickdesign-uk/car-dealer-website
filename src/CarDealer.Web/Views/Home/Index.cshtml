@@ -2,12 +2,13 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @{
     var dealer = DealerSettings.Value;
-    ViewData["Title"] = dealer.Name + " - quality used cars";
+    ViewData["Title"] = "Quality used cars";
+    ViewData["Description"] = dealer.Tagline ?? $"Quality used cars for sale at {dealer.Name}. Browse our stock, see full MOT history and get in touch.";
 }
 
 <section class="py-5 text-center bg-light rounded mb-4">
     <h1 class="display-5 fw-bold">@dealer.Name</h1>
-    <p class="lead mb-4">Quality used cars, honestly priced.</p>
+    <p class="lead mb-4">@(dealer.Tagline ?? "Quality used cars, honestly priced.")</p>
 
     <form method="get" asp-controller="Cars" asp-action="Index" class="d-flex justify-content-center gap-2 px-3">
         <input class="form-control" style="max-width: 24rem" name="Keyword" placeholder="Search make or model" aria-label="Search make or model">

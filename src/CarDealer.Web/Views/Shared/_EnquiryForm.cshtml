@@ -1,0 +1,41 @@
+@model EnquiryForm
+
+<form method="post" asp-controller="Contact" asp-action="Index" novalidate>
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    <input type="hidden" asp-for="CarId" />
+
+    @* Honeypot: hidden from people, bots fill it in. *@
+    <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+        <label for="Website">Leave this empty</label>
+        <input type="text" id="Website" name="Website" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="Name" class="form-label">Your name</label>
+            <input asp-for="Name" class="form-control" autocomplete="name" />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Phone" class="form-label"></label>
+            <input asp-for="Phone" class="form-control" type="tel" autocomplete="tel" />
+            <span asp-validation-for="Phone" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" type="email" autocomplete="email" />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Message" class="form-label"></label>
+            <textarea asp-for="Message" class="form-control" rows="4"></textarea>
+            <span asp-validation-for="Message" class="text-danger small"></span>
+        </div>
+    </div>
+
+    <p class="small text-muted mt-2 mb-3">
+        We'll only use your details to reply to this enquiry. See our
+        <a asp-controller="Home" asp-action="Privacy">privacy notice</a>.
+    </p>
+    <button type="submit" class="btn btn-primary">Send enquiry</button>
+</form>
