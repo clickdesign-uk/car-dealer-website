@@ -1,0 +1,121 @@
+@model CarListViewModel
+@{
+    ViewData["Title"] = "Used cars for sale";
+    var s = Model.Search;
+    int[] prices = [3000, 5000, 7500, 10000, 12500, 15000, 20000, 25000, 30000, 40000];
+    int[] mileages = [10000, 20000, 30000, 40000, 50000, 60000, 80000, 100000];
+    var thisYear = DateTime.UtcNow.Year;
+}
+
+<h1 class="h3 mb-3">Used cars for sale</h1>
+
+<form method="get" asp-controller="Cars" asp-action="Index" class="row g-2 align-items-end mb-4 p-3 bg-light rounded">
+    <div class="col-12 col-md-4 col-lg-3">
+        <label class="form-label small mb-1" for="Keyword">Search</label>
+        <input class="form-control" id="Keyword" name="Keyword" value="@s.Keyword" placeholder="e.g. Golf, Qashqai">
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small mb-1" for="Make">Make</label>
+        <select class="form-select" id="Make" name="Make">
+            <option value="">Any make</option>
+            @foreach (var make in Model.Makes)
+            {
+                <option value="@make" selected="@(make == s.Make)">@make</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small mb-1" for="MaxPrice">Max price</label>
+        <select class="form-select" id="MaxPrice" name="MaxPrice">
+            <option value="">Any</option>
+            @foreach (var p in prices)
+            {
+                <option value="@p" selected="@(s.MaxPrice == p)">@(p.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-GB")))</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small mb-1" for="MaxMileage">Max mileage</label>
+        <select class="form-select" id="MaxMileage" name="MaxMileage">
+            <option value="">Any</option>
+            @foreach (var m in mileages)
+            {
+                <option value="@m" selected="@(s.MaxMileage == m)">@(m.ToString("N0")) miles</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-1">
+        <label class="form-label small mb-1" for="MinYear">From year</label>
+        <select class="form-select" id="MinYear" name="MinYear">
+            <option value="">Any</option>
+            @for (var y = thisYear; y >= thisYear - 20; y--)
+            {
+                <option value="@y" selected="@(s.MinYear == y)">@y</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small mb-1" for="FuelType">Fuel</label>
+        <select class="form-select" id="FuelType" name="FuelType">
+            <option value="">Any</option>
+            @foreach (var f in Enum.GetValues<FuelType>())
+            {
+                <option value="@f" selected="@(s.FuelType == f)">@f.DisplayName()</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small mb-1" for="Transmission">Gearbox</label>
+        <select class="form-select" id="Transmission" name="Transmission">
+            <option value="">Any</option>
+            @foreach (var t in Enum.GetValues<Transmission>())
+            {
+                <option value="@t" selected="@(s.Transmission == t)">@t.DisplayName()</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+        <label class="form-label small mb-1" for="Sort">Sort by</label>
+        <select class="form-select" id="Sort" name="Sort">
+            <option value="" selected="@(string.IsNullOrEmpty(s.Sort))">Newest first</option>
+            <option value="price-asc" selected="@(s.Sort == "price-asc")">Price: low to high</option>
+            <option value="price-desc" selected="@(s.Sort == "price-desc")">Price: high to low</option>
+            <option value="mileage" selected="@(s.Sort == "mileage")">Lowest mileage</option>
+            <option value="year" selected="@(s.Sort == "year")">Newest year</option>
+        </select>
+    </div>
+    <div class="col-12 col-md-4 col-lg-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1">Search</button>
+        <a asp-controller="Cars" asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+    </div>
+</form>
+
+<p class="text-muted">@Model.Total @(Model.Total == 1 ? "car" : "cars") found</p>
+
+@if (Model.Cars.Count == 0)
+{
+    <div class="alert alert-info">No cars match your search. Try removing some filters.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+        @foreach (var car in Model.Cars)
+        {
+            <partial name="_CarCard" model="car" />
+        }
+    </div>
+}
+
+@if (Model.TotalPages > 1)
+{
+    <nav class="mt-4" aria-label="Pages">
+        <ul class="pagination justify-content-center">
+            @for (var p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == s.Page ? "active" : "")">
+                    <a class="page-link" asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(p)">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

@@ -1,0 +1,118 @@
+@model Car
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@{
+    ViewData["Title"] = Model.Title + " - " + Model.PriceText;
+    var dealer = DealerSettings.Value;
+    var photos = Model.Photos.OrderBy(p => p.SortOrder).ToList();
+    var enquirySubject = Uri.EscapeDataString("Enquiry: " + Model.Title);
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Cars" asp-action="Index">Cars for sale</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Make @Model.Model</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        @if (photos.Count == 0)
+        {
+            <img src="/images/no-photo.svg" class="img-fluid rounded w-100" alt="No photo yet">
+        }
+        else
+        {
+            <div id="carPhotos" class="carousel slide">
+                <div class="carousel-inner rounded">
+                    @for (var i = 0; i < photos.Count; i++)
+                    {
+                        <div class="carousel-item @(i == 0 ? "active" : "")">
+                            <img src="@photos[i].Url" class="d-block w-100 object-fit-cover" style="aspect-ratio: 4 / 3"
+                                 alt="@Model.Title - photo @(i + 1)" loading="@(i == 0 ? "eager" : "lazy")">
+                        </div>
+                    }
+                </div>
+                @if (photos.Count > 1)
+                {
+                    <button class="carousel-control-prev" type="button" data-bs-target="#carPhotos" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous photo</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#carPhotos" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next photo</span>
+                    </button>
+                }
+            </div>
+            <p class="small text-muted mt-1">@photos.Count @(photos.Count == 1 ? "photo" : "photos")</p>
+        }
+    </div>
+
+    <div class="col-lg-5">
+        @if (Model.Status == CarStatus.Reserved)
+        {
+            <span class="badge bg-warning text-dark mb-2">Reserved</span>
+        }
+        else if (Model.Status == CarStatus.Sold)
+        {
+            <span class="badge bg-secondary mb-2">Sold</span>
+        }
+
+        <h1 class="h3">@Model.Title</h1>
+        <p class="display-6 fw-bold mb-3">@Model.PriceText</p>
+
+        @if (Model.Status != CarStatus.Sold)
+        {
+            <div class="d-grid gap-2 mb-4">
+                @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                {
+                    <a class="btn btn-primary btn-lg" href="tel:@dealer.PhoneLink">Call @dealer.Phone</a>
+                }
+                @if (!string.IsNullOrWhiteSpace(dealer.Email))
+                {
+                    <a class="btn btn-outline-primary" href="mailto:@(dealer.Email)?subject=@enquirySubject">Email about this car</a>
+                }
+            </div>
+        }
+
+        <table class="table table-sm">
+            <tbody>
+                <tr><th scope="row">Mileage</th><td>@Model.MileageText</td></tr>
+                <tr><th scope="row">Year</th><td>@Model.Year</td></tr>
+                <tr><th scope="row">Fuel</th><td>@Model.FuelType.DisplayName()</td></tr>
+                <tr><th scope="row">Gearbox</th><td>@Model.Transmission.DisplayName()</td></tr>
+                <tr><th scope="row">Body</th><td>@Model.BodyType.DisplayName()</td></tr>
+                @if (Model.EngineText is not null)
+                {
+                    <tr><th scope="row">Engine</th><td>@Model.EngineText</td></tr>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Colour))
+                {
+                    <tr><th scope="row">Colour</th><td>@Model.Colour</td></tr>
+                }
+                @if (Model.Doors is not null)
+                {
+                    <tr><th scope="row">Doors</th><td>@Model.Doors</td></tr>
+                }
+                @if (Model.Seats is not null)
+                {
+                    <tr><th scope="row">Seats</th><td>@Model.Seats</td></tr>
+                }
+                @if (Model.PreviousOwners is not null)
+                {
+                    <tr><th scope="row">Previous owners</th><td>@Model.PreviousOwners</td></tr>
+                }
+                <tr><th scope="row">ULEZ compliant</th><td>@(Model.UlezCompliant ? "Yes" : "No")</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Description))
+{
+    <section class="mt-4">
+        <h2 class="h5">Description</h2>
+        <p style="white-space: pre-line">@Model.Description</p>
+    </section>
+}
