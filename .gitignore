@@ -428,3 +428,9 @@ FodyWeavers.xsd
 # Uploaded car photos (keep the folder, not the files)
 src/CarDealer.Web/wwwroot/uploads/*
 !src/CarDealer.Web/wwwroot/uploads/.gitkeep
+
+# Local Docker settings (passwords)
+.env
+
+# JetBrains Rider / IntelliJ project settings
+.idea/

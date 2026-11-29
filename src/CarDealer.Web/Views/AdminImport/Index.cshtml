@@ -1,0 +1,61 @@
+@{
+    ViewData["Title"] = "Import / export";
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="a-card h-100">
+            <div class="a-card-header">
+                <h2><i class="bi bi-upload text-primary me-2"></i>Import from a spreadsheet</h2>
+            </div>
+            <div class="a-card-body">
+                <ol class="small ps-3">
+                    <li class="mb-1">Download the <a asp-action="Template">CSV template</a> (or export your current stock).</li>
+                    <li class="mb-1">Fill it in with Excel, Numbers or Google Sheets, then save it as <strong>CSV</strong>.</li>
+                    <li>Upload it here. Cars whose registration is already on the site are <strong>updated</strong>
+                        (photos are kept); everything else is <strong>added</strong>.</li>
+                </ol>
+                <form method="post" enctype="multipart/form-data" asp-action="Import">
+                    <label class="dropzone d-block" for="csvFile">
+                        <i class="bi bi-filetype-csv"></i>
+                        <div class="fw-semibold text-ink mt-2">Choose a CSV file</div>
+                        <div class="small text-muted-2" id="csvChosen">Up to 5 MB</div>
+                    </label>
+                    <input type="file" name="file" id="csvFile" accept=".csv,text/csv" class="visually-hidden" />
+                    <button type="submit" class="btn btn-primary mt-3" id="importButton" data-loading-text="Importing..." disabled><i class="bi bi-upload me-1"></i>Import</button>
+                </form>
+                <p class="small text-muted-2 mt-3 mb-0">
+                    Required columns: Make, Model, Year, Price, Mileage. Fuel: Petrol, Diesel, Hybrid, Plug-in hybrid, Electric.
+                    Gearbox: Manual or Automatic. Status: Draft, Available, Reserved or Sold.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="a-card h-100">
+            <div class="a-card-header">
+                <h2><i class="bi bi-download text-primary me-2"></i>Export</h2>
+            </div>
+            <div class="a-card-body">
+                <p class="small">Download every car (including drafts and sold) as a CSV file, for backups or to send to other websites.</p>
+                <div class="d-grid gap-2">
+                    <a class="btn btn-outline-primary" asp-action="Export"><i class="bi bi-download me-1"></i>Download stock CSV</a>
+                    <a class="btn btn-light" asp-action="Template"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Download empty template</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const input = document.getElementById('csvFile');
+            const button = document.getElementById('importButton');
+            input?.addEventListener('change', () => {
+                button.disabled = input.files.length === 0;
+                document.getElementById('csvChosen').textContent = input.files[0]?.name || 'Up to 5 MB';
+            });
+        })();
+    </script>
+}

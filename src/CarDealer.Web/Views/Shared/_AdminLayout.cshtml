@@ -1,0 +1,103 @@
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject CarDealer.Web.Data.AppDbContext Db
+@{
+    var dealer = DealerSettings.Value;
+    var controller = (ViewContext.RouteData.Values["controller"] as string ?? "").ToLowerInvariant();
+    var action = (ViewContext.RouteData.Values["action"] as string ?? "").ToLowerInvariant();
+    var newEnquiries = Db.Enquiries.Count(e => !e.Handled);
+    var userName = User.Identity?.Name ?? "Admin";
+    string Active(string c, string? a = null) => controller == c && (a is null || action == a) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b1324" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>@ViewData["Title"] | @dealer.Name admin</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="~/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-mobile.css" asp-append-version="true" />
+</head>
+<body class="admin">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
+        <div class="sheet-grabber d-lg-none" data-sidebar-close aria-hidden="true"></div>
+        <a asp-controller="AdminCars" asp-action="Index" class="brand">
+            <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>
+            <span>@dealer.Name<small>Dealer admin</small></span>
+        </a>
+        <nav class="admin-nav">
+            <div class="nav-section">Stock</div>
+            <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" && action is "index" or "edit" ? "active" : "")"><i class="bi bi-car-front"></i>All cars</a>
+            <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i>Add a car</a>
+            <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i>Import / export</a>
+
+            <div class="nav-section">Buyers</div>
+            <a asp-controller="AdminEnquiries" asp-action="Index" class="@Active("adminenquiries")">
+                <i class="bi bi-chat-left-text"></i>Enquiries
+                @if (newEnquiries > 0)
+                {
+                    <span class="badge rounded-pill bg-primary">@newEnquiries</span>
+                }
+            </a>
+
+            <div class="nav-section">Website</div>
+            <a href="/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i>View website</a>
+        </nav>
+        <div class="sidebar-foot d-flex align-items-center gap-2">
+            <span class="avatar" style="width:36px;height:36px">@userName[..1].ToUpperInvariant()</span>
+            <div class="flex-grow-1 small lh-sm overflow-hidden">
+                <div class="text-white fw-semibold text-truncate">@userName</div>
+                <div class="text-truncate">Administrator</div>
+            </div>
+            <form method="post" asp-controller="AdminAccount" asp-action="Logout" class="m-0">
+                <button type="submit" class="btn btn-sm btn-ghost text-white-50" title="Log out" aria-label="Log out" data-no-loading="1"><i class="bi bi-box-arrow-right"></i></button>
+            </form>
+        </div>
+    </aside>
+    <div class="admin-backdrop" data-sidebar-close></div>
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="btn btn-light btn-icon d-none d-md-inline-flex d-lg-none" type="button" data-sidebar-toggle aria-label="Open menu" aria-controls="adminSidebar"><i class="bi bi-list"></i></button>
+            <a asp-controller="AdminCars" asp-action="Index" class="app-mark d-md-none" aria-label="All cars"><span class="brand-mark"><i class="bi bi-car-front-fill"></i></span></a>
+            <h1 class="flex-grow-1 text-truncate">@ViewData["Title"]</h1>
+            <div class="topbar-actions d-flex gap-2">@await RenderSectionAsync("Actions", required: false)</div>
+        </header>
+        <main class="admin-content">
+            <partial name="_AdminMessages" />
+            @RenderBody()
+        </main>
+    </div>
+
+    @* Phones and tablets: app-style bottom tab bar *@
+    <nav class="app-tabbar d-lg-none" aria-label="Quick navigation">
+        <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" && action is "index" or "edit" ? "active" : "")"><i class="bi bi-car-front"></i><span>Cars</span></a>
+        <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i><span>Add car</span></a>
+        <a asp-controller="AdminEnquiries" asp-action="Index" class="@Active("adminenquiries")">
+            <i class="bi bi-chat-left-text"></i><span>Enquiries</span>
+            @if (newEnquiries > 0)
+            {
+                <b class="tab-badge">@(newEnquiries > 99 ? "99+" : newEnquiries.ToString())</b>
+            }
+        </a>
+        <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i><span>Import</span></a>
+        <button type="button" data-sidebar-toggle aria-controls="adminSidebar"><i class="bi bi-grid"></i><span>More</span></button>
+    </nav>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

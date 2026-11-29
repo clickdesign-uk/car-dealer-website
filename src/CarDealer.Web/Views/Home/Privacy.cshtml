@@ -1,6 +1,44 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+﻿@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@{
+    ViewData["Title"] = "Privacy notice";
+    var dealer = DealerSettings.Value;
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+@* A starting point only - each dealer should check it fits how they work. *@
+<section class="page-header">
+    <div class="container">
+        <h1 class="mb-0">Privacy notice</h1>
+    </div>
+</section>
+
+<div class="container py-5">
+<div class="content-card content-prose mx-auto" style="max-width:820px">
+    <p>This notice explains how @dealer.Name ("we") uses personal information collected through this website.</p>
+
+    <h2 class="h5 mt-4">What we collect</h2>
+    <p>When you send an enquiry we collect your name, email address, phone number (if you give it) and your message.
+       We don't use tracking or advertising cookies.</p>
+
+    <h2 class="h5 mt-4">Why we use it</h2>
+    <p>Only to reply to your enquiry and help with your purchase. Our lawful basis is our legitimate interest in
+       answering the questions you send us, and taking steps at your request before entering into a contract.</p>
+
+    <h2 class="h5 mt-4">How long we keep it</h2>
+    <p>Enquiries are deleted automatically after 12 months. If you buy a car from us, we keep sales records for as long as the law requires.</p>
+
+    <h2 class="h5 mt-4">Who we share it with</h2>
+    <p>We don't sell your information. It is stored by our website hosting and email providers, who process it only on our behalf.</p>
+
+    <h2 class="h5 mt-4">Cookies</h2>
+    <p>This site only uses cookies that are needed for it to work: a security cookie on forms, and a login cookie for dealer staff.
+       To display the site, your browser loads fonts from Google Fonts and icons from jsDelivr, which receive your IP address.</p>
+
+    <h2 class="h5 mt-4">Your rights</h2>
+    <p>You can ask to see, correct or delete the information we hold about you, or object to how we use it.
+       @if (!string.IsNullOrWhiteSpace(dealer.Email))
+       {
+           <text>Email us at <a href="mailto:@dealer.Email">@dealer.Email</a>.</text>
+       }
+       You can also complain to the Information Commissioner's Office (ico.org.uk).</p>
+</div>
+</div>

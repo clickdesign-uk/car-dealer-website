@@ -181,6 +181,60 @@ namespace CarDealer.Web.Migrations
                     b.ToTable("CarPhotos");
                 });
 
+            modelBuilder.Entity("CarDealer.Web.Models.Enquiry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CarId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CarTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.Property<bool>("EmailSent")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Handled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("Handled");
+
+                    b.ToTable("Enquiries");
+                });
+
             modelBuilder.Entity("CarDealer.Web.Models.CarPhoto", b =>
                 {
                     b.HasOne("CarDealer.Web.Models.Car", "Car")
@@ -188,6 +242,16 @@ namespace CarDealer.Web.Migrations
                         .HasForeignKey("CarId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Car");
+                });
+
+            modelBuilder.Entity("CarDealer.Web.Models.Enquiry", b =>
+                {
+                    b.HasOne("CarDealer.Web.Models.Car", "Car")
+                        .WithMany()
+                        .HasForeignKey("CarId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Car");
                 });

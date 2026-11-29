@@ -1,12 +1,13 @@
 using CarDealer.Web.Data;
 using CarDealer.Web.Models;
+using CarDealer.Web.Services.VehicleData;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace CarDealer.Web.Controllers;
 
 [Route("cars")]
-public class CarsController(AppDbContext db) : Controller
+public class CarsController(AppDbContext db, MotHistoryClient motHistory, ILogger<CarsController> logger) : Controller
 {
     public const int PageSize = 12;
 
@@ -56,6 +57,26 @@ public class CarsController(AppDbContext db) : Controller
         if (slug != car.Slug)
             return RedirectToActionPermanent(nameof(Details), new { id, slug = car.Slug });
 
+        ViewData["Mot"] = await TryGetMotHistoryAsync(car);
+        ViewData["Enquiry"] = new EnquiryForm { CarId = car.Id };
         return View(car);
+    }
+
+    /// <summary>MOT history is a nice extra: if DVSA is slow or down, the page still loads without it.</summary>
+    private async Task<MotHistory?> TryGetMotHistoryAsync(Car car)
+    {
+        if (car.Registration is null || !motHistory.IsConfigured)
+            return null;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            return await motHistory.GetHistoryAsync(car.Registration, timeout.Token);
+        }
+        catch (Exception ex) when (ex is VehicleDataException or HttpRequestException or OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Could not load MOT history for car {CarId}", car.Id);
+            return null;
+        }
     }
 }

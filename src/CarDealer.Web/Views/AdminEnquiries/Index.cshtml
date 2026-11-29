@@ -1,0 +1,98 @@
+@model List<Enquiry>
+@{
+    ViewData["Title"] = "Enquiries";
+    var all = ViewData["All"] is true;
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+}
+
+<div class="status-tabs mb-3">
+    <a class="@(all ? "" : "active")" asp-action="Index">Waiting for a reply</a>
+    <a class="@(all ? "active" : "")" asp-action="Index" asp-route-all="true">All enquiries</a>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="a-card">
+        <div class="a-card-body text-center py-5">
+            <i class="bi bi-inbox fs-1 text-muted-2"></i>
+            <p class="mt-2 mb-0">@(all ? "No enquiries yet." : "You're all caught up - nothing waiting for a reply.")</p>
+        </div>
+    </div>
+}
+
+<div class="d-grid gap-3">
+    @foreach (var e in Model)
+    {
+        var subject = Uri.EscapeDataString("Re: " + (e.CarTitle ?? "your enquiry"));
+        <div class="a-card enquiry-card @(e.Handled ? "handled" : "")">
+            <div class="a-card-body">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="avatar">@e.Name[..1].ToUpperInvariant()</span>
+                        <div class="lh-sm">
+                            <div class="fw-semibold text-ink">
+                                @e.Name
+                                @if (e.Handled)
+                                {
+                                    <span class="badge text-bg-success ms-1">Replied</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary ms-1">New</span>
+                                }
+                            </div>
+                            <div class="small text-muted-2">@e.CreatedAt.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm", uk)</div>
+                        </div>
+                    </div>
+                    <div class="small text-end">
+                        @if (e.Car is not null)
+                        {
+                            <a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@e.Car.Id" class="fw-semibold"><i class="bi bi-car-front me-1"></i>@e.Car.Title</a>
+                        }
+                        else if (e.CarTitle is not null)
+                        {
+                            <span class="text-muted-2"><i class="bi bi-car-front me-1"></i>@e.CarTitle (deleted)</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted-2"><i class="bi bi-chat me-1"></i>General enquiry</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="enquiry-message mb-3">@e.Message</div>
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <a class="btn btn-sm btn-primary" href="mailto:@(e.Email)?subject=@subject"><i class="bi bi-reply me-1"></i>Reply by email</a>
+                    @if (e.Phone is not null)
+                    {
+                        <a class="btn btn-sm btn-light" href="tel:@e.Phone"><i class="bi bi-telephone me-1"></i>@e.Phone</a>
+                    }
+                    <span class="small text-muted-2 text-break">@e.Email</span>
+                    @if (!e.EmailSent)
+                    {
+                        <span class="small text-muted-2" title="Set up SMTP to get enquiries by email"><i class="bi bi-envelope-slash me-1"></i>not emailed</span>
+                    }
+                    <div class="ms-auto d-flex gap-1">
+                        <form method="post" asp-action="ToggleHandled" asp-route-id="@e.Id" asp-route-all="@all" class="m-0">
+                            <button type="submit" class="btn btn-sm btn-light" data-no-loading="1">
+                                @if (e.Handled)
+                                {
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i><span>Mark not replied</span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-check2 me-1"></i><span>Mark replied</span>
+                                }
+                            </button>
+                        </form>
+                        <form method="post" asp-action="Delete" asp-route-id="@e.Id" asp-route-all="@all" class="m-0"
+                              onsubmit="return confirm('Delete this enquiry?')">
+                            <button type="submit" class="btn btn-sm btn-ghost text-danger" aria-label="Delete enquiry" title="Delete" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

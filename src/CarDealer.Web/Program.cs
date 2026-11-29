@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using CarDealer.Web.Data;
 using CarDealer.Web.Models;
 using CarDealer.Web.Services;
+using CarDealer.Web.Services.VehicleData;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,27 @@ builder.Services.AddControllersWithViews(o =>
     // Every form POST must carry the anti-forgery token (tag helper forms add it automatically).
     o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.Configure<DealerOptions>(builder.Configuration.GetSection("Dealer"));
+builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site"));
+builder.Services.Configure<DvlaOptions>(builder.Configuration.GetSection("Dvla"));
+builder.Services.Configure<DvsaOptions>(builder.Configuration.GetSection("Dvsa"));
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddSingleton<PhotoStorage>();
+builder.Services.AddSingleton<SiteUrl>();
+builder.Services.AddSingleton<EmailSender>();
+builder.Services.AddMemoryCache();
+
+// ---- UK vehicle data (optional: only used when API keys are set) ----
+builder.Services.AddHttpClient<DvlaClient>((sp, http) =>
+{
+    http.BaseAddress = new Uri(builder.Configuration["Dvla:BaseUrl"] ?? new DvlaOptions().BaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddHttpClient<MotHistoryClient>((sp, http) =>
+{
+    http.BaseAddress = new Uri(builder.Configuration["Dvsa:BaseUrl"] ?? new DvsaOptions().BaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<VehicleLookupService>();
 
 // ---- Admin login (cookie) ----
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -52,6 +73,11 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+
+    // At most 5 enquiries per 10 minutes from one IP address (stops spam floods).
+    o.AddPolicy("enquiry", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
 });
 
 // Behind Nginx: trust the X-Forwarded-* headers so the app knows the request was HTTPS
@@ -63,14 +89,23 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 
-// Create/update database tables on start, create the first admin, and add sample cars when developing.
+// Create/update database tables on start, create the first admin, add sample cars, tidy old enquiries.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     AdminSeeder.EnsureFirstAdmin(db, app.Configuration, app.Logger);
-    if (app.Environment.IsDevelopment())
+    if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
         SeedData.AddSampleCars(db);
+
+    // Privacy: don't keep buyers' messages for ever (default 12 months, set Enquiries:RetentionMonths).
+    var months = app.Configuration.GetValue("Enquiries:RetentionMonths", 12);
+    if (months > 0)
+    {
+        var removed = db.Enquiries.Where(e => e.CreatedAt < DateTime.UtcNow.AddMonths(-months)).ExecuteDelete();
+        if (removed > 0)
+            app.Logger.LogInformation("Deleted {Count} enquiries older than {Months} months", removed, months);
+    }
 }
 
 if (!app.Environment.IsDevelopment())

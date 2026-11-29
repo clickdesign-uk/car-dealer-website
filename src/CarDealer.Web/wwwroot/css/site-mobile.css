@@ -1,0 +1,30 @@
+/* =========================================================
+   Car Dealer Website public site - app-style bottom tab bar for phones and tablets.
+   Desktop (>= 992px) is not affected.
+   ========================================================= */
+.site-tabbar { display: none; }
+
+@media (max-width: 991.98px) {
+    :root { --tabbar-h: 62px; --safe-b: env(safe-area-inset-bottom, 0px); }
+    body { -webkit-tap-highlight-color: transparent; padding-bottom: calc(var(--tabbar-h) + var(--safe-b)); }
+
+    .site-tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 1035; height: calc(var(--tabbar-h) + var(--safe-b)); padding-bottom: var(--safe-b); background: rgba(255, 255, 255, .95); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-top: 1px solid var(--sm-line); box-shadow: 0 -6px 24px -12px rgba(11, 19, 36, .18); }
+    .site-tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--sm-muted); font-size: .68rem; font-weight: 600; letter-spacing: .01em; text-decoration: none; transition: color .15s, transform .1s; }
+    .site-tabbar a > i { font-size: 1.3rem; line-height: 1; padding: 3px 16px; border-radius: 999px; transition: background .2s; }
+    .site-tabbar a.active { color: var(--sm-primary); }
+    .site-tabbar a.active > i { background: var(--sm-primary-50); }
+    .site-tabbar a:active { transform: scale(.92); }
+    .site-tabbar .tab-avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--sm-primary-50); color: var(--sm-primary); display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; margin: 1px 0; }
+    .site-tabbar a.active .tab-avatar { background: var(--sm-primary); color: #fff; box-shadow: 0 0 0 3px var(--sm-primary-50); }
+
+    /* things that were pinned to the bottom of the screen now sit above the tab bar */
+    .mobile-cta { bottom: calc(var(--tabbar-h) + var(--safe-b)); border-radius: 18px 18px 0 0; border-top: 0; }
+    body.has-mobile-cta { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 72px); }
+    .toast-stack { bottom: calc(var(--tabbar-h) + var(--safe-b) + .75rem) !important; }
+    body.has-mobile-cta .toast-stack { bottom: calc(var(--tabbar-h) + var(--safe-b) + 5.25rem) !important; }
+    .back-to-top { bottom: calc(var(--tabbar-h) + var(--safe-b) + 1rem); }
+    body.has-mobile-cta .back-to-top { bottom: calc(var(--tabbar-h) + var(--safe-b) + 5.25rem); }
+
+    /* full-screen panels (filters, lightbox) cover the tab bar */
+    .offcanvas, .offcanvas-lg { z-index: 1050; }
+}

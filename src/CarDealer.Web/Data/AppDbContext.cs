@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Car> Cars => Set<Car>();
     public DbSet<CarPhoto> CarPhotos => Set<CarPhoto>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<Enquiry> Enquiries => Set<Enquiry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +42,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<AdminUser>(e =>
         {
             e.HasIndex(u => u.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<Enquiry>(e =>
+        {
+            e.Property(x => x.Message).HasColumnType("text");
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => x.Handled);
+            // Deleting a car keeps its enquiries (CarTitle still says which car it was).
+            e.HasOne(x => x.Car).WithMany().HasForeignKey(x => x.CarId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

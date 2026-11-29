@@ -1,118 +1,282 @@
 @model Car
+@using CarDealer.Web.Services
+@using CarDealer.Web.Services.VehicleData
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject SiteUrl SiteUrl
 @{
-    ViewData["Title"] = Model.Title + " - " + Model.PriceText;
     var dealer = DealerSettings.Value;
     var photos = Model.Photos.OrderBy(p => p.SortOrder).ToList();
-    var enquirySubject = Uri.EscapeDataString("Enquiry: " + Model.Title);
+    var mot = ViewData["Mot"] as MotHistory;
+    var enquiry = ViewData["Enquiry"] as EnquiryForm ?? new EnquiryForm { CarId = Model.Id };
+    var pageUrl = SiteUrl.Absolute(Context.Request, $"/cars/{Model.Id}/{Model.Slug}");
+    var imageUrls = photos.Select(p => SiteUrl.Absolute(Context.Request, p.Url)).ToList();
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    var forSale = Model.Status != CarStatus.Sold;
+
+    ViewData["Title"] = Model.Title + " - " + Model.PriceText;
+    ViewData["Description"] = $"{Model.Title} for sale at {dealer.Name}: {Model.PriceText}, {Model.MileageText}, " +
+                              $"{Model.FuelType.DisplayName()}, {Model.Transmission.DisplayName()}.";
+    ViewData["Canonical"] = pageUrl;
+    ViewData["OgImage"] = imageUrls.FirstOrDefault();
+    ViewData["OgType"] = "product";
+    if (forSale) { ViewData["BodyClass"] = "has-mobile-cta"; }
+
+    // Rows for the specification table (only the ones we know).
+    var specs = new List<(string Label, string? Value)>
+    {
+        ("Make", Model.Make),
+        ("Model", Model.Model),
+        ("Variant", Model.Variant),
+        ("Year", Model.Year.ToString()),
+        ("Mileage", Model.MileageText),
+        ("Fuel", Model.FuelType.DisplayName()),
+        ("Gearbox", Model.Transmission.DisplayName()),
+        ("Body type", Model.BodyType.DisplayName()),
+        ("Engine", Model.EngineText),
+        ("Colour", Model.Colour),
+        ("Doors", Model.Doors?.ToString()),
+        ("Seats", Model.Seats?.ToString()),
+        ("Previous owners", Model.PreviousOwners?.ToString()),
+        ("ULEZ compliant", Model.UlezCompliant ? "Yes" : "No"),
+        ("MOT until", mot?.CurrentExpiry?.ToString("d MMMM yyyy", uk)),
+    };
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
-        <li class="breadcrumb-item"><a asp-controller="Cars" asp-action="Index">Cars for sale</a></li>
-        <li class="breadcrumb-item active" aria-current="page">@Model.Make @Model.Model</li>
-    </ol>
-</nav>
+@section Head {
+    <script type="application/ld+json">@Html.Raw(StructuredData.ForCar(Model, pageUrl, imageUrls, dealer.Name))</script>
+}
 
-<div class="row g-4">
-    <div class="col-lg-7">
-        @if (photos.Count == 0)
-        {
-            <img src="/images/no-photo.svg" class="img-fluid rounded w-100" alt="No photo yet">
-        }
-        else
-        {
-            <div id="carPhotos" class="carousel slide">
-                <div class="carousel-inner rounded">
-                    @for (var i = 0; i < photos.Count; i++)
+<section class="page-header py-4">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li class="breadcrumb-item"><a asp-controller="Cars" asp-action="Index">Cars for sale</a></li>
+                <li class="breadcrumb-item"><a asp-controller="Cars" asp-action="Index" asp-route-Make="@Model.Make">@Model.Make</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@Model.Model</li>
+            </ol>
+        </nav>
+    </div>
+</section>
+
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            @* ---------- Gallery ---------- *@
+            @if (photos.Count == 0)
+            {
+                <div class="gallery-main mb-4"><img src="/images/no-photo.svg" alt="Photos coming soon" style="cursor:default" /></div>
+            }
+            else
+            {
+                <div class="mb-4">
+                    <div id="carPhotos" class="gallery-main carousel slide" data-bs-touch="true">
+                        <div class="carousel-inner h-100">
+                            @for (var i = 0; i < photos.Count; i++)
+                            {
+                                <div class="carousel-item h-100 @(i == 0 ? "active" : "")">
+                                    <img src="@photos[i].Url" alt="@Model.Title - photo @(i + 1)" style="cursor:default"
+                                         loading="@(i == 0 ? "eager" : "lazy")" decoding="async" />
+                                </div>
+                            }
+                        </div>
+                        @if (photos.Count > 1)
+                        {
+                            <button class="gallery-nav prev" type="button" data-bs-target="#carPhotos" data-bs-slide="prev" aria-label="Previous photo"><i class="bi bi-chevron-left"></i></button>
+                            <button class="gallery-nav next" type="button" data-bs-target="#carPhotos" data-bs-slide="next" aria-label="Next photo"><i class="bi bi-chevron-right"></i></button>
+                        }
+                        <span class="gallery-count"><i class="bi bi-camera me-1"></i><span data-current>1</span> / @photos.Count</span>
+                    </div>
+                    @if (photos.Count > 1)
                     {
-                        <div class="carousel-item @(i == 0 ? "active" : "")">
-                            <img src="@photos[i].Url" class="d-block w-100 object-fit-cover" style="aspect-ratio: 4 / 3"
-                                 alt="@Model.Title - photo @(i + 1)" loading="@(i == 0 ? "eager" : "lazy")">
+                        <div class="gallery-thumbs" aria-label="Photos">
+                            @for (var i = 0; i < photos.Count; i++)
+                            {
+                                <button type="button" class="@(i == 0 ? "active" : "")" data-bs-target="#carPhotos" data-bs-slide-to="@i" aria-label="Show photo @(i + 1)">
+                                    <img src="@photos[i].Url" alt="" loading="lazy" decoding="async" />
+                                </button>
+                            }
                         </div>
                     }
                 </div>
-                @if (photos.Count > 1)
-                {
-                    <button class="carousel-control-prev" type="button" data-bs-target="#carPhotos" data-bs-slide="prev">
-                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                        <span class="visually-hidden">Previous photo</span>
-                    </button>
-                    <button class="carousel-control-next" type="button" data-bs-target="#carPhotos" data-bs-slide="next">
-                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                        <span class="visually-hidden">Next photo</span>
-                    </button>
-                }
+            }
+
+            @* ---------- Key facts (phones see these under the photos) ---------- *@
+            <div class="detail-card">
+                <h2><i class="bi bi-info-circle"></i>Overview</h2>
+                <div class="key-specs">
+                    <div class="key-spec"><i class="bi bi-calendar3"></i><strong>@Model.Year</strong><span>Year</span></div>
+                    <div class="key-spec"><i class="bi bi-speedometer2"></i><strong>@Model.Mileage.ToString("N0", uk)</strong><span>Miles</span></div>
+                    <div class="key-spec"><i class="bi bi-fuel-pump"></i><strong>@Model.FuelType.DisplayName()</strong><span>Fuel</span></div>
+                    <div class="key-spec"><i class="bi bi-gear-wide-connected"></i><strong>@Model.Transmission.DisplayName()</strong><span>Gearbox</span></div>
+                    <div class="key-spec"><i class="bi bi-car-front"></i><strong>@Model.BodyType.DisplayName()</strong><span>Body</span></div>
+                    <div class="key-spec"><i class="bi bi-cpu"></i><strong>@(Model.EngineText ?? "-")</strong><span>Engine</span></div>
+                </div>
             </div>
-            <p class="small text-muted mt-1">@photos.Count @(photos.Count == 1 ? "photo" : "photos")</p>
-        }
-    </div>
 
-    <div class="col-lg-5">
-        @if (Model.Status == CarStatus.Reserved)
-        {
-            <span class="badge bg-warning text-dark mb-2">Reserved</span>
-        }
-        else if (Model.Status == CarStatus.Sold)
-        {
-            <span class="badge bg-secondary mb-2">Sold</span>
-        }
-
-        <h1 class="h3">@Model.Title</h1>
-        <p class="display-6 fw-bold mb-3">@Model.PriceText</p>
-
-        @if (Model.Status != CarStatus.Sold)
-        {
-            <div class="d-grid gap-2 mb-4">
-                @if (!string.IsNullOrWhiteSpace(dealer.Phone))
-                {
-                    <a class="btn btn-primary btn-lg" href="tel:@dealer.PhoneLink">Call @dealer.Phone</a>
-                }
-                @if (!string.IsNullOrWhiteSpace(dealer.Email))
-                {
-                    <a class="btn btn-outline-primary" href="mailto:@(dealer.Email)?subject=@enquirySubject">Email about this car</a>
-                }
+            <div class="detail-card">
+                <h2><i class="bi bi-list-check"></i>Specification</h2>
+                <div class="spec-table">
+                    @foreach (var (label, value) in specs.Where(x => !string.IsNullOrWhiteSpace(x.Value)))
+                    {
+                        <div class="spec-row"><span>@label</span><strong>@value</strong></div>
+                    }
+                </div>
             </div>
-        }
 
-        <table class="table table-sm">
-            <tbody>
-                <tr><th scope="row">Mileage</th><td>@Model.MileageText</td></tr>
-                <tr><th scope="row">Year</th><td>@Model.Year</td></tr>
-                <tr><th scope="row">Fuel</th><td>@Model.FuelType.DisplayName()</td></tr>
-                <tr><th scope="row">Gearbox</th><td>@Model.Transmission.DisplayName()</td></tr>
-                <tr><th scope="row">Body</th><td>@Model.BodyType.DisplayName()</td></tr>
-                @if (Model.EngineText is not null)
-                {
-                    <tr><th scope="row">Engine</th><td>@Model.EngineText</td></tr>
-                }
-                @if (!string.IsNullOrWhiteSpace(Model.Colour))
-                {
-                    <tr><th scope="row">Colour</th><td>@Model.Colour</td></tr>
-                }
-                @if (Model.Doors is not null)
-                {
-                    <tr><th scope="row">Doors</th><td>@Model.Doors</td></tr>
-                }
-                @if (Model.Seats is not null)
-                {
-                    <tr><th scope="row">Seats</th><td>@Model.Seats</td></tr>
-                }
-                @if (Model.PreviousOwners is not null)
-                {
-                    <tr><th scope="row">Previous owners</th><td>@Model.PreviousOwners</td></tr>
-                }
-                <tr><th scope="row">ULEZ compliant</th><td>@(Model.UlezCompliant ? "Yes" : "No")</td></tr>
-            </tbody>
-        </table>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <div class="detail-card">
+                    <h2><i class="bi bi-card-text"></i>Description</h2>
+                    <p class="description-text mb-0">@Model.Description</p>
+                </div>
+            }
+
+            @if (mot is not null && mot.Tests.Count > 0)
+            {
+                <div class="detail-card" aria-labelledby="mot-heading">
+                    <h2 id="mot-heading"><i class="bi bi-clipboard2-check"></i>MOT history</h2>
+                    <p class="small text-muted-2">From the official DVSA MOT history records. @mot.Tests.Count @(mot.Tests.Count == 1 ? "test" : "tests") on record.</p>
+                    @if (mot.MileageWentDown)
+                    {
+                        <div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle me-1"></i>The recorded mileage went down between two tests. Please ask us about this.</div>
+                    }
+                    <div class="accordion" id="motTests">
+                        @for (var i = 0; i < mot.Tests.Count; i++)
+                        {
+                            var test = mot.Tests[i];
+                            <div class="accordion-item">
+                                <h3 class="accordion-header">
+                                    <button class="accordion-button @(i == 0 ? "" : "collapsed") py-2" type="button" data-bs-toggle="collapse"
+                                            data-bs-target="#mot-@i" aria-expanded="@(i == 0 ? "true" : "false")" aria-controls="mot-@i">
+                                        <span class="me-2 vbadge @(test.Passed ? "vbadge-new" : "vbadge-sold")">@(test.Passed ? "Pass" : "Fail")</span>
+                                        <span class="me-3 fw-semibold text-ink">@(test.CompletedDate?.ToString("d MMM yyyy", uk) ?? "Date unknown")</span>
+                                        <span class="text-muted-2 small">@test.OdometerText</span>
+                                    </button>
+                                </h3>
+                                <div id="mot-@i" class="accordion-collapse collapse @(i == 0 ? "show" : "")" data-bs-parent="#motTests">
+                                    <div class="accordion-body py-2 small">
+                                        @if (test.ExpiryDate is DateOnly exp)
+                                        {
+                                            <p class="mb-1">Expiry date: @exp.ToString("d MMMM yyyy", uk)</p>
+                                        }
+                                        @if (test.Defects.Count == 0)
+                                        {
+                                            <p class="mb-0 text-muted-2">No defects or advisories recorded.</p>
+                                        }
+                                        else
+                                        {
+                                            <ul class="mb-0 list-unstyled d-grid gap-1">
+                                                @foreach (var d in test.Defects)
+                                                {
+                                                    <li>
+                                                        <span class="badge @(d.IsAdvisory ? "text-bg-secondary" : "text-bg-warning")">@(d.Type.Length > 0 ? d.Type[..1] + d.Type[1..].ToLowerInvariant() : "Note")</span>
+                                                        @d.Text
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (forSale)
+            {
+                <div class="detail-card" id="enquire">
+                    <h2><i class="bi bi-chat-left-text"></i>Interested in this car?</h2>
+                    <partial name="_EnquiryForm" model="enquiry" />
+                </div>
+            }
+        </div>
+
+        @* ---------- Price and contact ---------- *@
+        <div class="col-lg-4">
+            <div class="sticky-side d-grid gap-4">
+                <div class="price-card">
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        @if (Model.Status == CarStatus.Reserved)
+                        {
+                            <span class="vbadge vbadge-reserved">Reserved</span>
+                        }
+                        else if (Model.Status == CarStatus.Sold)
+                        {
+                            <span class="vbadge vbadge-sold">Sold</span>
+                        }
+                        @if (Model.Featured)
+                        {
+                            <span class="vbadge vbadge-featured"><i class="bi bi-star-fill me-1"></i>Featured</span>
+                        }
+                        @if (Model.UlezCompliant)
+                        {
+                            <span class="vbadge vbadge-new">ULEZ compliant</span>
+                        }
+                    </div>
+                    <h1 class="h4 mb-1">@Model.Year @Model.Make @Model.Model</h1>
+                    @if (!string.IsNullOrWhiteSpace(Model.Variant))
+                    {
+                        <p class="text-muted-2 mb-3">@Model.Variant</p>
+                    }
+                    <div class="price mb-3">@Model.PriceText</div>
+                    <div class="d-flex flex-wrap gap-3 small text-muted-2 mb-3">
+                        <span><i class="bi bi-speedometer2 me-1"></i>@Model.MileageText</span>
+                        <span><i class="bi bi-fuel-pump me-1"></i>@Model.FuelType.DisplayName()</span>
+                        <span><i class="bi bi-gear-wide-connected me-1"></i>@Model.Transmission.DisplayName()</span>
+                    </div>
+                    @if (forSale)
+                    {
+                        <div class="d-grid gap-2">
+                            @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                            {
+                                <a class="btn btn-primary btn-lg" href="tel:@dealer.PhoneLink"><i class="bi bi-telephone me-2"></i>Call @dealer.Phone</a>
+                            }
+                            <a class="btn btn-outline-primary" href="#enquire"><i class="bi bi-chat-left-text me-2"></i>Send an enquiry</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-secondary mb-0 small">This car has been sold. <a asp-controller="Cars" asp-action="Index" asp-route-Make="@Model.Make">See other @Model.Make cars</a>.</div>
+                    }
+                </div>
+
+                <div class="dealer-card">
+                    <h3 class="mb-2"><i class="bi bi-shop me-2"></i>@dealer.Name</h3>
+                    @if (!string.IsNullOrWhiteSpace(dealer.Address))
+                    {
+                        <p class="mb-2 small" style="white-space:pre-line">@dealer.Address</p>
+                    }
+                    <ul class="list-unstyled small mb-0 d-grid gap-1">
+                        @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                        {
+                            <li><i class="bi bi-telephone me-2"></i><a href="tel:@dealer.PhoneLink">@dealer.Phone</a></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(dealer.Email))
+                        {
+                            <li><i class="bi bi-envelope me-2"></i><a href="mailto:@dealer.Email">@dealer.Email</a></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
-@if (!string.IsNullOrWhiteSpace(Model.Description))
+@if (forSale)
 {
-    <section class="mt-4">
-        <h2 class="h5">Description</h2>
-        <p style="white-space: pre-line">@Model.Description</p>
-    </section>
+    <div class="mobile-cta d-lg-none">
+        <div class="d-flex align-items-center gap-2">
+            <div class="flex-grow-1 lh-sm">
+                <div class="fw-800 text-ink display-font">@Model.PriceText</div>
+                <div class="small text-muted-2 text-truncate">@Model.Year @Model.Make @Model.Model</div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+            {
+                <a class="btn btn-light btn-icon" href="tel:@dealer.PhoneLink" aria-label="Call @dealer.Phone"><i class="bi bi-telephone"></i></a>
+            }
+            <a class="btn btn-primary" href="#enquire">Enquire</a>
+        </div>
+    </div>
 }

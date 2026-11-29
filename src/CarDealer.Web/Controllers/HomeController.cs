@@ -10,12 +10,35 @@ public class HomeController(AppDbContext db) : Controller
 {
     public async Task<IActionResult> Index()
     {
-        var latest = await CarQuery.Apply(db.Cars.AsNoTracking(), new CarSearch())
-            .Take(6)
+        var listed = CarQuery.Listed(db.Cars.AsNoTracking());
+
+        var featured = await listed.Where(c => c.Featured)
+            .OrderByDescending(c => c.UpdatedAt)
+            .Take(4)
             .Include(c => c.Photos)
             .ToListAsync();
 
-        return View(latest);
+        var featuredIds = featured.Select(c => c.Id).ToList();
+        var latest = await listed.Where(c => !featuredIds.Contains(c.Id))
+            .OrderByDescending(c => c.CreatedAt)
+            .Take(8)
+            .Include(c => c.Photos)
+            .ToListAsync();
+
+        var makes = await listed.GroupBy(c => c.Make)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+            .Select(g => new MakeCount(g.Key, g.Count()))
+            .ToListAsync();
+
+        return View(new HomeViewModel
+        {
+            Featured = featured,
+            Latest = latest,
+            Makes = makes,
+            StockCount = makes.Sum(m => m.Count),
+            LowestPrice = await listed.AnyAsync() ? await listed.MinAsync(c => c.Price) : null,
+            Enquiry = new EnquiryForm(),
+        });
     }
 
     public IActionResult Privacy() => View();

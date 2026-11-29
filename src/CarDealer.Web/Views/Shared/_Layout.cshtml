@@ -1,58 +1,192 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject CarDealer.Web.Services.SiteUrl SiteUrl
+@{
+    var dealer = DealerSettings.Value;
+    var title = ViewData["Title"] is string t && t.Length > 0 ? t + " | " + dealer.Name : dealer.Name;
+    var description = ViewData["Description"] as string
+                      ?? dealer.Tagline
+                      ?? $"Quality used cars for sale at {dealer.Name}.";
+    var canonical = ViewData["Canonical"] as string ?? SiteUrl.Absolute(Context.Request, Context.Request.Path);
+    var ogImage = ViewData["OgImage"] as string;
+    var path = Context.Request.Path.Value ?? "/";
+    var noIndex = Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
+    var isAuthed = User.Identity?.IsAuthenticated == true;
+    var addressOneLine = string.IsNullOrWhiteSpace(dealer.Address) ? null : string.Join(", ", dealer.Address.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    bool On(string prefix) => prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - @DealerSettings.Value.Name</title>
-    <script type="importmap"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@title</title>
+    <meta name="description" content="@description" />
+    <meta name="theme-color" content="#0b1324" />
+    @if (noIndex)
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
+    else
+    {
+        <link rel="canonical" href="@canonical" />
+        <meta property="og:site_name" content="@dealer.Name" />
+        <meta property="og:locale" content="en_GB" />
+        <meta property="og:title" content="@title" />
+        <meta property="og:description" content="@description" />
+        <meta property="og:type" content="@(ViewData["OgType"] as string ?? "website")" />
+        <meta property="og:url" content="@canonical" />
+        <meta name="twitter:card" content="@(ogImage is null ? "summary" : "summary_large_image")" />
+        @if (ogImage is not null)
+        {
+            <meta property="og:image" content="@ogImage" />
+        }
+    }
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/CarDealer.Web.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/site-mobile.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">@DealerSettings.Value.Name</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Cars" asp-action="Index">Cars for sale</a>
-                        </li>
-                        @if (User.Identity?.IsAuthenticated == true)
+<body class="@ViewData["BodyClass"]">
+    <a href="#main" class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-dark" style="z-index:2000">Skip to content</a>
+
+    @if (!string.IsNullOrWhiteSpace(dealer.Phone) || !string.IsNullOrWhiteSpace(dealer.Email) || addressOneLine is not null)
+    {
+        <div class="site-topbar d-none d-md-block">
+            <div class="container d-flex justify-content-between align-items-center py-2 gap-3">
+                <div class="d-flex gap-4">
+                    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                    {
+                        <a href="tel:@dealer.PhoneLink"><i class="bi bi-telephone me-1"></i>@dealer.Phone</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(dealer.Email))
+                    {
+                        <a href="mailto:@dealer.Email"><i class="bi bi-envelope me-1"></i>@dealer.Email</a>
+                    }
+                </div>
+                @if (addressOneLine is not null)
+                {
+                    <span class="text-truncate"><i class="bi bi-geo-alt me-1"></i>@addressOneLine</span>
+                }
+            </div>
+        </div>
+    }
+
+    <nav class="navbar navbar-expand-lg site-nav sticky-top py-2" aria-label="Main navigation">
+        <div class="container">
+            <a class="navbar-brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span><span>@dealer.Name</span>
+            </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="mainNav">
+                <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
+                    <li class="nav-item"><a class="nav-link @(On("/") ? "active" : "")" asp-controller="Home" asp-action="Index">Home</a></li>
+                    <li class="nav-item"><a class="nav-link @(On("/cars") ? "active" : "")" asp-controller="Cars" asp-action="Index">Cars for Sale</a></li>
+                    <li class="nav-item"><a class="nav-link @(On("/contact") ? "active" : "")" asp-controller="Contact" asp-action="Index">Contact</a></li>
+                    @if (isAuthed)
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="AdminCars" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>Admin</a></li>
+                    }
+                </ul>
+                <div class="d-flex align-items-center gap-2">
+                    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                    {
+                        <a href="tel:@dealer.PhoneLink" class="btn btn-light d-none d-xl-inline-flex"><i class="bi bi-telephone me-2"></i>@dealer.Phone</a>
+                    }
+                    <a asp-controller="Cars" asp-action="Index" class="btn btn-primary"><i class="bi bi-search me-2"></i>Find a Car</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main id="main">
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-5">
+                    <a class="d-flex align-items-center gap-2 mb-3 text-white fw-800 fs-4 display-font" asp-controller="Home" asp-action="Index">
+                        <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>@dealer.Name
+                    </a>
+                    <p class="mb-0">@(dealer.Tagline ?? "Quality used cars, honestly priced, with full MOT history on every car.")</p>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <h5>Explore</h5>
+                    <ul class="list-unstyled footer-links">
+                        <li><a asp-controller="Cars" asp-action="Index">All cars</a></li>
+                        <li><a asp-controller="Cars" asp-action="Index" asp-route-Sort="price-asc">Lowest prices</a></li>
+                        <li><a asp-controller="Cars" asp-action="Index" asp-route-Sort="mileage">Lowest mileage</a></li>
+                        <li><a asp-controller="Contact" asp-action="Index">Contact us</a></li>
+                    </ul>
+                </div>
+                <div class="col-6 col-lg-4">
+                    <h5>Contact</h5>
+                    <ul class="list-unstyled footer-links">
+                        @if (addressOneLine is not null)
                         {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="AdminCars" asp-action="Index">Admin</a>
-                            </li>
+                            <li class="d-flex gap-2"><i class="bi bi-geo-alt"></i><span>@addressOneLine</span></li>
                         }
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                        @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                        {
+                            <li class="d-flex gap-2"><i class="bi bi-telephone"></i><a href="tel:@dealer.PhoneLink">@dealer.Phone</a></li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(dealer.Email))
+                        {
+                            <li class="d-flex gap-2"><i class="bi bi-envelope"></i><a href="mailto:@dealer.Email">@dealer.Email</a></li>
+                        }
                     </ul>
                 </div>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; @DateTime.UtcNow.Year - @DealerSettings.Value.Name - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-            - <a asp-area="" asp-controller="AdminAccount" asp-action="Login">Dealer login</a>
+            @if (!string.IsNullOrWhiteSpace(dealer.FcaStatement))
+            {
+                <p class="small mt-4 mb-0" style="opacity:.6">@dealer.FcaStatement</p>
+            }
+            <p class="small mt-3 mb-0" style="opacity:.6">Mileage is shown in miles. Vehicle details are given in good faith - please confirm the specification, MOT and history before buying.</p>
+            <div class="footer-bottom d-flex flex-column flex-md-row justify-content-between gap-2">
+                <span>&copy; @DateTime.UtcNow.Year @dealer.Name</span>
+                <span>
+                    <a asp-controller="Home" asp-action="Privacy">Privacy</a> &middot;
+                    <a href="/sitemap.xml">Sitemap</a> &middot;
+                    <a asp-controller="AdminAccount" asp-action="Login">Dealer login</a>
+                </span>
+            </div>
         </div>
     </footer>
+
+    <button type="button" class="btn btn-dark btn-icon back-to-top shadow" aria-label="Back to top"><i class="bi bi-arrow-up"></i></button>
+
+    @* Phones and tablets: app-style bottom tab bar *@
+    <nav class="site-tabbar d-lg-none" aria-label="Quick navigation">
+        <a asp-controller="Home" asp-action="Index" class="@(On("/") ? "active" : "")"><i class="bi @(On("/") ? "bi-house-door-fill" : "bi-house-door")"></i><span>Home</span></a>
+        <a asp-controller="Cars" asp-action="Index" class="@(On("/cars") ? "active" : "")"><i class="bi @(On("/cars") ? "bi-car-front-fill" : "bi-car-front")"></i><span>Cars</span></a>
+        @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+        {
+            <a href="tel:@dealer.PhoneLink"><i class="bi bi-telephone"></i><span>Call</span></a>
+        }
+        else
+        {
+            <a href="/cars?Sort=price-asc"><i class="bi bi-tag"></i><span>Deals</span></a>
+        }
+        <a asp-controller="Contact" asp-action="Index" class="@(On("/contact") ? "active" : "")"><i class="bi @(On("/contact") ? "bi-chat-dots-fill" : "bi-chat-dots")"></i><span>Contact</span></a>
+        @if (isAuthed)
+        {
+            <a asp-controller="AdminCars" asp-action="Index"><span class="tab-avatar">@((User.Identity!.Name ?? "A")[..1].ToUpperInvariant())</span><span>Admin</span></a>
+        }
+        else
+        {
+            <a asp-controller="AdminAccount" asp-action="Login" class="@(On("/admin") ? "active" : "")"><i class="bi bi-person-circle"></i><span>Dealer</span></a>
+        }
+    </nav>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

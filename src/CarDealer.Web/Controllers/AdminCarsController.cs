@@ -1,6 +1,7 @@
 using CarDealer.Web.Data;
 using CarDealer.Web.Models;
 using CarDealer.Web.Services;
+using CarDealer.Web.Services.VehicleData;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,11 @@ namespace CarDealer.Web.Controllers;
 
 [Authorize]
 [Route("admin/cars")]
-public class AdminCarsController(AppDbContext db, PhotoStorage photoStorage, ILogger<AdminCarsController> logger) : Controller
+public class AdminCarsController(
+    AppDbContext db,
+    PhotoStorage photoStorage,
+    VehicleLookupService vehicleLookup,
+    ILogger<AdminCarsController> logger) : Controller
 {
     // Only these fields can be set from the add/edit form.
     private const string EditableFields =
@@ -118,6 +123,24 @@ public class AdminCarsController(AppDbContext db, PhotoStorage photoStorage, ILo
         logger.LogInformation("Car {CarId} deleted by {User}", id, User.Identity?.Name);
         TempData["Message"] = $"{car.Title} deleted.";
         return RedirectToAction(nameof(Index));
+    }
+
+    // ---------------------------------------------------------------- number plate lookup
+
+    // GET /admin/cars/lookup?registration=AB12CDE  (called by the "Look up" button)
+    [HttpGet("lookup")]
+    public async Task<IActionResult> Lookup(string? registration, CancellationToken ct)
+    {
+        var reg = Car.NormaliseRegistration(registration);
+        if (reg.Length is < 2 or > 8)
+            return BadRequest(new { message = "Enter a valid UK registration." });
+        if (!vehicleLookup.IsConfigured)
+            return BadRequest(new { message = "Plate lookup isn't set up yet. Add a DVLA API key (Dvla:ApiKey) to the settings." });
+
+        var result = await vehicleLookup.LookupAsync(reg, ct);
+        if (result is null)
+            return NotFound(new { message = "No vehicle found with registration " + reg + "." });
+        return Json(result);
     }
 
     // ---------------------------------------------------------------- photos

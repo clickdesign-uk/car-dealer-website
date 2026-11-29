@@ -3,10 +3,14 @@
 <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
 
 <div class="row g-3">
-    <div class="col-6 col-md-3">
+    <div class="col-12 col-md-6">
         <label asp-for="Registration" class="form-label">Registration</label>
-        <input asp-for="Registration" class="form-control text-uppercase" placeholder="AB12 CDE" autocomplete="off" />
-        <div class="form-text">Not shown on the website.</div>
+        <div class="input-group">
+            <input asp-for="Registration" class="form-control text-uppercase" placeholder="AB12 CDE" autocomplete="off" />
+            <button type="button" class="btn btn-outline-primary" id="lookupButton">Look up</button>
+        </div>
+        <div class="form-text">Not shown on the website. "Look up" fills in the details from DVLA / DVSA.</div>
+        <div id="lookupResult" class="small mt-1" role="status" aria-live="polite"></div>
         <span asp-validation-for="Registration" class="text-danger small"></span>
     </div>
     <div class="col-6 col-md-3">
@@ -102,3 +106,60 @@
         <span asp-validation-for="Description" class="text-danger small"></span>
     </div>
 </div>
+
+<script>
+    // Number plate lookup: fills in empty fields from DVLA / DVSA (doesn't overwrite what you've typed).
+    (function () {
+        const button = document.getElementById('lookupButton');
+        const output = document.getElementById('lookupResult');
+        const reg = document.getElementById('Registration');
+        if (!button || !reg) return;
+
+        function fill(id, value, overwrite) {
+            const el = document.getElementById(id);
+            if (!el || value === null || value === undefined || value === '') return false;
+            if (!overwrite && el.value && el.value.trim() !== '' && el.value !== '0') return false;
+            el.value = value;
+            return true;
+        }
+
+        function show(text, kind) {
+            output.className = 'small mt-1 text-' + kind;
+            output.textContent = text;
+        }
+
+        button.addEventListener('click', async function () {
+            const value = reg.value.trim();
+            if (!value) { show('Type a registration first.', 'danger'); reg.focus(); return; }
+
+            button.disabled = true;
+            show('Looking up ' + value.toUpperCase() + '...', 'muted');
+            try {
+                const response = await fetch('/admin/cars/lookup?registration=' + encodeURIComponent(value),
+                    { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) { show(data.message || 'Lookup failed.', 'danger'); return; }
+
+                const filled = [];
+                if (fill('Make', data.make)) filled.push('make');
+                if (fill('Model', data.model)) filled.push('model');
+                if (fill('Colour', data.colour)) filled.push('colour');
+                if (fill('Year', data.year, true)) filled.push('year');
+                if (fill('EngineSizeCc', data.engineSizeCc)) filled.push('engine size');
+                if (data.fuelType !== null && data.fuelType !== undefined && fill('FuelType', String(data.fuelType), true)) filled.push('fuel');
+                const ulez = document.getElementById('UlezCompliant');
+                if (ulez && data.ulezLikely === true && !ulez.checked) { ulez.checked = true; filled.push('ULEZ (please check)'); }
+
+                let text = filled.length ? 'Filled in: ' + filled.join(', ') + '.' : 'Nothing new to fill in.';
+                if (data.motExpiry) text += ' MOT until ' + data.motExpiry + '.';
+                if (data.sources && data.sources.length) text += ' Source: ' + data.sources.join(' + ') + '.';
+                if (data.warnings && data.warnings.length) text += ' ' + data.warnings.join(' ');
+                show(text, data.warnings && data.warnings.length ? 'warning' : 'success');
+            } catch (e) {
+                show('Lookup failed. Check your connection and try again.', 'danger');
+            } finally {
+                button.disabled = false;
+            }
+        });
+    })();
+</script>

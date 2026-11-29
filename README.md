@@ -4,7 +4,7 @@
 
 Built with ASP.NET Core 10 and MySQL. Free and open source (MIT).
 
-> 🚧 **Work in progress.** Features are being built — see the roadmap below.
+> **Early release.** All the core features are in. Please report anything that doesn't work.
 
 ---
 
@@ -14,10 +14,10 @@ Most car website templates are generic. This one is built for how UK dealers act
 
 - **Add a car by number plate.** Type the reg and the make, model, colour, fuel and engine size fill in automatically (DVLA Vehicle Enquiry Service).
 - **MOT history on every car page.** Buyers see the full MOT record (DVSA MOT History API), which builds trust.
-- **UK details built in.** Prices in £, mileage in miles, ULEZ / Clean Air Zone badge, road tax band.
-- **Mobile-first admin.** Add photos, mark cars as reserved or sold in one tap, straight from your phone.
+- **UK details built in.** Prices in £, mileage in miles, ULEZ badge (with a suggestion from fuel type and age).
+- **Mobile-first admin.** Add photos, mark cars as reserved or sold in one tap, straight from your phone. Photos are resized and their GPS location removed automatically.
 - **Found on Google.** SEO-friendly car pages, vehicle structured data and an automatic sitemap.
-- **Compliance basics.** GDPR-friendly enquiry form, cookie consent, privacy policy page and a slot for FCA finance wording.
+- **Compliance basics.** GDPR-friendly enquiry form (old enquiries deleted automatically), a privacy notice, no tracking cookies (so no cookie banner needed), and a slot for FCA finance wording.
 
 ## Features
 
@@ -25,12 +25,27 @@ Most car website templates are generic. This one is built for how UK dealers act
 |---|---|
 | Stock | Listings with photos, price, mileage, year, fuel, transmission, colour, body type |
 | Search | Filter by make, model, price, mileage, year, fuel, transmission |
-| Car page | Photo gallery, full spec, MOT history, enquiry and call buttons |
-| Admin | Login, add/edit/delete cars, bulk photo upload, reserved/sold status |
-| Enquiries | Contact form per car, emailed to the dealer and saved in the admin |
-| Import | CSV stock import |
+| Car page | Photo gallery, full spec, MOT history (with mileage check), enquiry form and call button |
+| Admin | Login, add/edit/delete cars, number plate lookup, bulk photo upload with auto-resize, reserved/sold status |
+| Enquiries | Contact form per car or general, emailed to the dealer and listed in the admin |
+| Import / export | CSV stock import (add or update by registration) and export |
+| SEO | Page descriptions, canonical links, social sharing tags, schema.org `Car` data, `sitemap.xml`, `robots.txt` |
 
-## Requirements
+## Quick start with Docker
+
+The fastest way to try it: you only need [Docker](https://www.docker.com/products/docker-desktop/).
+
+```bash
+git clone https://github.com/clickdesign-uk/car-dealer-website.git
+cd car-dealer-website
+docker compose up --build
+```
+
+Open http://localhost:8080. Sample cars are added, and you can log in at `/admin/login` with
+`admin@example.com` / `change-me-admin-password`. Change the passwords in `docker-compose.yml`
+(or a `.env` file) before using it for real.
+
+## Requirements (without Docker)
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - MySQL 8.0 or later
@@ -57,7 +72,7 @@ dotnet user-secrets set "Admin:Password" "a-long-password-here"
 dotnet run
 ```
 
-Open the URL shown in the terminal (e.g. https://localhost:5001).
+Open the URL shown in the terminal (e.g. http://localhost:5xxx). When running locally, six sample cars are added.
 
 ## Configuration
 
@@ -69,11 +84,36 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 | `ConnectionStrings:Default` | `ConnectionStrings__Default` | MySQL connection |
 | `Admin:Email` | `Admin__Email` | First admin login (created on first start) |
 | `Admin:Password` | `Admin__Password` | First admin password, min 12 characters. Remove after first start |
+| `Site:BaseUrl` | `Site__BaseUrl` | Your site's address, e.g. `https://www.example.com` (for sitemap and sharing links) |
 | `Dealer:Name` | `Dealer__Name` | Business name shown on the site |
+| `Dealer:Tagline` | `Dealer__Tagline` | Short line for the home page and Google |
 | `Dealer:Phone` | `Dealer__Phone` | Click-to-call number |
 | `Dealer:Email` | `Dealer__Email` | Where enquiries are sent |
+| `Dealer:Address` | `Dealer__Address` | Shown on the contact page |
+| `Dealer:FcaStatement` | `Dealer__FcaStatement` | Finance wording for the footer, if you offer finance |
 | `Dvla:ApiKey` | `Dvla__ApiKey` | Number plate lookup |
-| `Dvsa:ApiKey` | `Dvsa__ApiKey` | MOT history |
+| `Dvsa:ClientId`, `ClientSecret`, `TenantId`, `ApiKey` | `Dvsa__ClientId` ... | MOT history (all four needed) |
+| `Smtp:Host`, `Port`, `Username`, `Password`, `From` | `Smtp__Host` ... | Sending enquiry emails |
+| `Enquiries:RetentionMonths` | `Enquiries__RetentionMonths` | Delete enquiries older than this (default 12) |
+| `SampleData:Enabled` | `SampleData__Enabled` | Add sample cars to an empty database (always on when developing) |
+
+Everything except the database and dealer name is optional: features switch on when their settings are filled in.
+
+### Getting the free UK vehicle API keys
+
+- **DVLA Vehicle Enquiry Service** (make, colour, fuel, engine, year):
+  register at https://register-for-ves.driver-vehicle-licensing.api.gov.uk/ and put the key in `Dvla:ApiKey`.
+- **DVSA MOT History API** (model and full MOT history):
+  register at https://documentation.history.mot.api.gov.uk/mot-history-api/register. DVSA emails you a client ID,
+  client secret, API key and a token URL. The tenant ID is the long code in that token URL
+  (`https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token`).
+
+Check each service's terms of use for how you show the data.
+
+### Sending enquiry emails
+
+Any SMTP service works (your email provider, Microsoft 365, Brevo, Mailgun, Amazon SES...). Use port 587.
+If SMTP isn't set up, enquiries are still saved and shown in the admin.
 
 Never commit real passwords or API keys.
 
@@ -82,7 +122,12 @@ Never commit real passwords or API keys.
 ```
 car-dealer-website/
 ├── src/CarDealer.Web/      the website and admin
+│   ├── Controllers/        pages (public and /admin)
+│   ├── Services/           photos, CSV, email, SEO, DVLA/DVSA clients
+│   └── Views/              page templates (Bootstrap 5)
 ├── tests/CarDealer.Tests/  automated tests
+├── Dockerfile              production image
+├── docker-compose.yml      website + MySQL in one command
 └── .github/workflows/      build and test on every push
 ```
 
@@ -92,14 +137,16 @@ car-dealer-website/
 - [x] Public listings page with search and filters
 - [x] Car detail page with photo gallery
 - [x] Admin login and stock management with photo upload
-- [ ] Photo resizing and removal of location data (EXIF)
-- [ ] Number plate lookup (DVLA)
-- [ ] MOT history (DVSA)
-- [ ] Enquiry form with email notification
-- [ ] SEO: page titles, structured data, sitemap
-- [ ] CSV stock import
-- [ ] Docker setup for one-command install
+- [x] Photo resizing and removal of location data (EXIF)
+- [x] Number plate lookup (DVLA)
+- [x] MOT history (DVSA)
+- [x] Enquiry form with email notification
+- [x] SEO: page titles, structured data, sitemap
+- [x] CSV stock import and export
+- [x] Docker setup for one-command install
 - [ ] Demo site
+- [ ] Finance calculator
+- [ ] Part-exchange valuation form
 
 ## Contributing
 

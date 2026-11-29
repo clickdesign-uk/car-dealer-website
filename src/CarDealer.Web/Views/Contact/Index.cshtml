@@ -1,0 +1,63 @@
+@model EnquiryForm
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@{
+    var dealer = DealerSettings.Value;
+    var car = ViewData["Car"] as Car;
+    ViewData["Title"] = car is null ? "Contact us" : "Enquire about " + car.Title;
+    ViewData["Description"] = $"Get in touch with {dealer.Name}.";
+}
+
+<section class="page-header">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Contact</li>
+            </ol>
+        </nav>
+        <h1 class="mb-0">@ViewData["Title"]</h1>
+    </div>
+</section>
+
+<div class="container py-5">
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="detail-card mb-0">
+                @if (car is not null)
+                {
+                    <div class="d-flex align-items-center gap-3 p-3 mb-4 rounded-3" style="background:var(--sm-bg)">
+                        <i class="bi bi-car-front fs-3 text-primary"></i>
+                        <div>
+                            <a class="fw-bold text-ink" asp-controller="Cars" asp-action="Details" asp-route-id="@car.Id" asp-route-slug="@car.Slug">@car.Title</a>
+                            <div class="small text-muted-2">@car.PriceText &middot; @car.MileageText</div>
+                        </div>
+                    </div>
+                }
+                <partial name="_EnquiryForm" model="Model" />
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="dealer-card">
+                <h3 class="mb-3"><i class="bi bi-shop me-2"></i>@dealer.Name</h3>
+                <ul class="list-unstyled d-grid gap-3 mb-0">
+                    @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                    {
+                        <li class="d-flex gap-3"><i class="bi bi-telephone fs-5"></i><div><div class="small opacity-75">Call us</div><a class="fw-bold" href="tel:@dealer.PhoneLink">@dealer.Phone</a></div></li>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(dealer.Email))
+                    {
+                        <li class="d-flex gap-3"><i class="bi bi-envelope fs-5"></i><div><div class="small opacity-75">Email</div><a class="fw-bold" href="mailto:@dealer.Email">@dealer.Email</a></div></li>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(dealer.Address))
+                    {
+                        <li class="d-flex gap-3"><i class="bi bi-geo-alt fs-5"></i><div><div class="small opacity-75">Visit us</div><span class="fw-bold text-white" style="white-space:pre-line">@dealer.Address</span></div></li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

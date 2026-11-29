@@ -27,7 +27,10 @@ public class PhotoStorage(IWebHostEnvironment env)
         return null;
     }
 
-    /// <summary>Saves one uploaded photo and returns its new file name.</summary>
+    /// <summary>
+    /// Saves one uploaded photo and returns its new file name. The photo is rotated the right way up,
+    /// resized for the web and saved as JPEG without metadata (no GPS location).
+    /// </summary>
     /// <exception cref="PhotoRejectedException">The file is empty, too big or not a supported image.</exception>
     public async Task<string> SaveAsync(int carId, IFormFile file, CancellationToken ct = default)
     {
@@ -37,21 +40,24 @@ public class PhotoStorage(IWebHostEnvironment env)
         if (file.Length > MaxFileBytes)
             throw new PhotoRejectedException(shownName + " is larger than 10 MB.");
 
-        await using var input = file.OpenReadStream();
-        var header = new byte[12];
-        var read = await input.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct);
-        var extension = DetectImageExtension(header.AsSpan(0, read))
-            ?? throw new PhotoRejectedException(shownName + " is not a JPEG, PNG or WebP image.");
+        byte[] original;
+        await using (var input = file.OpenReadStream())
+        using (var buffer = new MemoryStream((int)file.Length))
+        {
+            await input.CopyToAsync(buffer, ct);
+            original = buffer.ToArray();
+        }
+
+        if (DetectImageExtension(original) is null)
+            throw new PhotoRejectedException(shownName + " is not a JPEG, PNG or WebP image.");
+
+        var processed = await Task.Run(() => ImageProcessor.ToWebJpeg(original), ct)
+            ?? throw new PhotoRejectedException(shownName + " could not be read as an image.");
 
         var folder = CarFolder(carId);
         Directory.CreateDirectory(folder);
-        var fileName = Guid.NewGuid().ToString("N") + extension;
-
-        await using (var output = new FileStream(Path.Combine(folder, fileName), FileMode.CreateNew, FileAccess.Write))
-        {
-            await output.WriteAsync(header.AsMemory(0, read), ct);
-            await input.CopyToAsync(output, ct);
-        }
+        var fileName = Guid.NewGuid().ToString("N") + ".jpg";
+        await File.WriteAllBytesAsync(Path.Combine(folder, fileName), processed, ct);
         return fileName;
     }
 
