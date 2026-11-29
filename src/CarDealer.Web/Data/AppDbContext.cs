@@ -7,6 +7,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Car> Cars => Set<Car>();
     public DbSet<CarPhoto> CarPhotos => Set<CarPhoto>();
+    public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +36,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<CarPhoto>(e =>
         {
             e.HasIndex(p => new { p.CarId, p.SortOrder });
+        });
+
+        modelBuilder.Entity<AdminUser>(e =>
+        {
+            e.HasIndex(u => u.Email).IsUnique();
         });
     }
 }

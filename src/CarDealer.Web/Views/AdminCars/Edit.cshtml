@@ -1,0 +1,84 @@
+@model Car
+@using CarDealer.Web.Services
+@{
+    ViewData["Title"] = "Edit " + Model.Title;
+    var photos = Model.Photos.OrderBy(p => p.SortOrder).ToList();
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 mb-0">@Model.Title</h1>
+    @if (Model.Status != CarStatus.Draft)
+    {
+        <a asp-controller="Cars" asp-action="Details" asp-route-id="@Model.Id" asp-route-slug="@Model.Slug"
+           target="_blank" rel="noopener">View on website &nearr;</a>
+    }
+</div>
+
+<section class="mb-4 p-3 bg-light rounded">
+    <h2 class="h5">Photos <span class="text-muted small">(@photos.Count / @PhotoStorage.MaxPhotosPerCar)</span></h2>
+    <p class="small text-muted mb-2">The first photo is the main one shown in listings.</p>
+
+    @if (photos.Count > 0)
+    {
+        <div class="row row-cols-2 row-cols-md-4 row-cols-lg-6 g-2 mb-3">
+            @for (var i = 0; i < photos.Count; i++)
+            {
+                var photo = photos[i];
+                <div class="col">
+                    <div class="card h-100">
+                        <img src="@photo.Url" class="card-img-top object-fit-cover" style="aspect-ratio: 4 / 3" alt="Photo @(i + 1)" loading="lazy">
+                        <div class="card-body p-1 d-flex gap-1 justify-content-center">
+                            @if (i == 0)
+                            {
+                                <span class="badge bg-primary align-self-center">Main</span>
+                            }
+                            else
+                            {
+                                <form method="post" asp-action="MakeMainPhoto" asp-route-id="@Model.Id" asp-route-photoId="@photo.Id">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">Make main</button>
+                                </form>
+                            }
+                            <form method="post" asp-action="DeletePhoto" asp-route-id="@Model.Id" asp-route-photoId="@photo.Id"
+                                  onsubmit="return confirm('Delete this photo?')">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete photo @(i + 1)">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (photos.Count < PhotoStorage.MaxPhotosPerCar)
+    {
+        <form method="post" enctype="multipart/form-data" asp-action="UploadPhotos" asp-route-id="@Model.Id"
+              class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="file" name="files" multiple required accept="image/jpeg,image/png,image/webp"
+                   class="form-control" style="max-width: 28rem" aria-label="Choose photos" />
+            <button type="submit" class="btn btn-primary">Upload photos</button>
+            <span class="form-text">JPEG, PNG or WebP, up to 10 MB each.</span>
+        </form>
+    }
+</section>
+
+<form method="post" asp-action="Edit" asp-route-id="@Model.Id">
+    <partial name="_CarForm" model="Model" />
+    <div class="mt-3">
+        <button type="submit" class="btn btn-primary">Save changes</button>
+        <a asp-action="Index" class="btn btn-link">Back to all cars</a>
+    </div>
+</form>
+
+<hr class="my-4" />
+
+<form method="post" asp-action="Delete" asp-route-id="@Model.Id"
+      onsubmit="return confirm('Delete this car and all its photos? This cannot be undone.')">
+    <button type="submit" class="btn btn-outline-danger">Delete this car</button>
+    <span class="form-text ms-2">Tip: mark it as sold instead to keep a record.</span>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

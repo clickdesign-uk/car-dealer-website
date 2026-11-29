@@ -1,0 +1,104 @@
+@model Car
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+<div class="row g-3">
+    <div class="col-6 col-md-3">
+        <label asp-for="Registration" class="form-label">Registration</label>
+        <input asp-for="Registration" class="form-control text-uppercase" placeholder="AB12 CDE" autocomplete="off" />
+        <div class="form-text">Not shown on the website.</div>
+        <span asp-validation-for="Registration" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Make" class="form-label"></label>
+        <input asp-for="Make" class="form-control" placeholder="Ford" />
+        <span asp-validation-for="Make" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Model" class="form-label"></label>
+        <input asp-for="Model" class="form-control" placeholder="Fiesta" />
+        <span asp-validation-for="Model" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Variant" class="form-label"></label>
+        <input asp-for="Variant" class="form-control" placeholder="1.0 EcoBoost Titanium" />
+        <span asp-validation-for="Variant" class="text-danger small"></span>
+    </div>
+
+    <div class="col-6 col-md-3">
+        <label asp-for="Year" class="form-label"></label>
+        <input asp-for="Year" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="Year" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Price" class="form-label">Price (£)</label>
+        <input asp-for="Price" class="form-control" type="number" step="1" min="0" inputmode="numeric" />
+        <span asp-validation-for="Price" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Mileage" class="form-label"></label>
+        <input asp-for="Mileage" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="Mileage" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Colour" class="form-label"></label>
+        <input asp-for="Colour" class="form-control" />
+        <span asp-validation-for="Colour" class="text-danger small"></span>
+    </div>
+
+    <div class="col-6 col-md-3">
+        <label asp-for="FuelType" class="form-label">Fuel</label>
+        <select asp-for="FuelType" asp-items="Html.GetEnumSelectList<FuelType>()" class="form-select"></select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Transmission" class="form-label">Gearbox</label>
+        <select asp-for="Transmission" asp-items="Html.GetEnumSelectList<Transmission>()" class="form-select"></select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="BodyType" class="form-label">Body type</label>
+        <select asp-for="BodyType" asp-items="Html.GetEnumSelectList<BodyType>()" class="form-select"></select>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="EngineSizeCc" class="form-label">Engine size (cc)</label>
+        <input asp-for="EngineSizeCc" class="form-control" placeholder="1498" inputmode="numeric" />
+        <span asp-validation-for="EngineSizeCc" class="text-danger small"></span>
+    </div>
+
+    <div class="col-4 col-md-2">
+        <label asp-for="Doors" class="form-label"></label>
+        <input asp-for="Doors" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="Doors" class="text-danger small"></span>
+    </div>
+    <div class="col-4 col-md-2">
+        <label asp-for="Seats" class="form-label"></label>
+        <input asp-for="Seats" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="Seats" class="text-danger small"></span>
+    </div>
+    <div class="col-4 col-md-2">
+        <label asp-for="PreviousOwners" class="form-label">Owners</label>
+        <input asp-for="PreviousOwners" class="form-control" inputmode="numeric" />
+        <span asp-validation-for="PreviousOwners" class="text-danger small"></span>
+    </div>
+    <div class="col-6 col-md-3">
+        <label asp-for="Status" class="form-label"></label>
+        <select asp-for="Status" asp-items="Html.GetEnumSelectList<CarStatus>()" class="form-select"></select>
+        <div class="form-text">Draft = hidden from the website.</div>
+    </div>
+    <div class="col-6 col-md-3 d-flex flex-column justify-content-center gap-2">
+        <div class="form-check">
+            <input asp-for="UlezCompliant" class="form-check-input" />
+            <label asp-for="UlezCompliant" class="form-check-label">ULEZ compliant</label>
+        </div>
+        <div class="form-check">
+            <input asp-for="Featured" class="form-check-input" />
+            <label asp-for="Featured" class="form-check-label">Featured (shown first)</label>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="6"
+                  placeholder="Service history, extras, condition, MOT..."></textarea>
+        <span asp-validation-for="Description" class="text-danger small"></span>
+    </div>
+</div>
