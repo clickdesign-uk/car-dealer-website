@@ -26,7 +26,7 @@ Most car website templates are generic. This one is built for how UK dealers act
 | Stock | Listings with photos, price, mileage, year, fuel, transmission, colour, body type |
 | Search | Filter by make, model, price, mileage, year, fuel, transmission |
 | Car page | Photo gallery, full spec, MOT history, enquiry and call buttons |
-| Admin | Login, add/edit/delete cars, bulk photo upload with auto-resize, reserved/sold status |
+| Admin | Login, add/edit/delete cars, bulk photo upload, reserved/sold status |
 | Enquiries | Contact form per car, emailed to the dealer and saved in the admin |
 | Import | CSV stock import |
 
@@ -49,6 +49,10 @@ dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Database=c
 dotnet tool install --global dotnet-ef
 dotnet ef database update
 
+# Create your admin login (used on first start)
+dotnet user-secrets set "Admin:Email" "you@example.com"
+dotnet user-secrets set "Admin:Password" "a-long-password-here"
+
 # Run it
 dotnet run
 ```
@@ -63,6 +67,8 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 | Setting | Environment variable | Purpose |
 |---|---|---|
 | `ConnectionStrings:Default` | `ConnectionStrings__Default` | MySQL connection |
+| `Admin:Email` | `Admin__Email` | First admin login (created on first start) |
+| `Admin:Password` | `Admin__Password` | First admin password, min 12 characters. Remove after first start |
 | `Dealer:Name` | `Dealer__Name` | Business name shown on the site |
 | `Dealer:Phone` | `Dealer__Phone` | Click-to-call number |
 | `Dealer:Email` | `Dealer__Email` | Where enquiries are sent |
@@ -82,10 +88,11 @@ car-dealer-website/
 
 ## Roadmap
 
-- [ ] Car model, database and migrations
-- [ ] Public listings page with search and filters
-- [ ] Car detail page with photo gallery
-- [ ] Admin login and stock management with photo upload
+- [x] Car model, database and migrations
+- [x] Public listings page with search and filters
+- [x] Car detail page with photo gallery
+- [x] Admin login and stock management with photo upload
+- [ ] Photo resizing and removal of location data (EXIF)
 - [ ] Number plate lookup (DVLA)
 - [ ] MOT history (DVSA)
 - [ ] Enquiry form with email notification
