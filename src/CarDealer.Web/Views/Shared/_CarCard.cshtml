@@ -1,0 +1,30 @@
+@model Car
+@{
+    var photo = Model.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
+}
+<div class="col">
+    <a asp-controller="Cars" asp-action="Details" asp-route-id="@Model.Id" asp-route-slug="@Model.Slug"
+       class="card h-100 text-decoration-none text-body shadow-sm">
+        <div class="position-relative">
+            <img src="@(photo?.Url ?? "/images/no-photo.svg")" class="card-img-top object-fit-cover"
+                 style="aspect-ratio: 4 / 3" alt="@Model.Title" loading="lazy">
+            @if (Model.Status == CarStatus.Reserved)
+            {
+                <span class="badge bg-warning text-dark position-absolute top-0 start-0 m-2">Reserved</span>
+            }
+            @if (Model.UlezCompliant)
+            {
+                <span class="badge bg-success position-absolute top-0 end-0 m-2">ULEZ</span>
+            }
+        </div>
+        <div class="card-body">
+            <h2 class="h6 card-title mb-1">@Model.Title</h2>
+            <p class="fs-5 fw-bold mb-2">@Model.PriceText</p>
+            <ul class="list-inline small text-muted mb-0">
+                <li class="list-inline-item">@Model.MileageText</li>
+                <li class="list-inline-item">@Model.FuelType.DisplayName()</li>
+                <li class="list-inline-item">@Model.Transmission.DisplayName()</li>
+            </ul>
+        </div>
+    </a>
+</div>
