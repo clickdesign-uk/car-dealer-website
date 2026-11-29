@@ -431,3 +431,6 @@ src/CarDealer.Web/wwwroot/uploads/*
 
 # Local Docker settings (passwords)
 .env
+
+# JetBrains Rider / IntelliJ project settings
+.idea/
