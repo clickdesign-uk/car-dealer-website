@@ -106,6 +106,10 @@
                                             {
                                                 <span class="badge text-bg-warning ms-1 font-monospace">@car.Registration</span>
                                             }
+                                            @if (car.IsSample)
+                                            {
+                                                <span class="badge text-bg-light border ms-1">Example</span>
+                                            }
                                             @if (car.Featured)
                                             {
                                                 <i class="bi bi-star-fill text-warning ms-1" title="Featured"></i>

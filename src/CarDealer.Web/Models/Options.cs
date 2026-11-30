@@ -82,6 +82,18 @@ public class DemoOptions
 }
 
 /// <summary>"Marketplace" section: many dealers and private sellers on one site.</summary>
+/// <summary>
+/// "Preview" section: a beta site before launch. Shows a banner, hides the site from search engines and
+/// fills an empty site with clearly marked example cars. Turn it off at launch and the examples are removed.
+/// </summary>
+public class PreviewOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>Banner text.</summary>
+    public string Message { get; set; } = "Beta preview - the cars shown are examples and are not for sale. Launching soon.";
+}
+
 public class MarketplaceOptions
 {
     public bool Enabled { get; set; }

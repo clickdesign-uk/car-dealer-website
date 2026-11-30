@@ -3,6 +3,7 @@
 @inject CarDealer.Web.Services.Branding Branding
 @inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
 @inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
+@inject Microsoft.Extensions.Options.IOptions<PreviewOptions> PreviewSettings
 @{
     var dealer = DealerSettings.Value;
     var market = MarketSettings.Value;
@@ -14,7 +15,7 @@
     var canonical = ViewData["Canonical"] as string ?? SiteUrl.Absolute(Context.Request, Context.Request.Path);
     var ogImage = ViewData["OgImage"] as string;
     var path = Context.Request.Path.Value ?? "/";
-    var noIndex = DemoSettings.Value.Enabled || Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
+    var noIndex = DemoSettings.Value.Enabled || PreviewSettings.Value.Enabled || Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
     var isAuthed = User.Identity?.IsAuthenticated == true;
     var addressOneLine = dealer.AddressOneLine;
     var logo = Branding.LogoUrl;

@@ -111,6 +111,8 @@ public static class SeedData
                 Description = "Plug-in hybrid with around 30 miles electric range, leather, Burmester sound."
             });
 
+        foreach (var entry in db.ChangeTracker.Entries<Car>().Where(e => e.State == Microsoft.EntityFrameworkCore.EntityState.Added))
+            entry.Entity.IsSample = true;
         db.SaveChanges();
 
         if (photos is null)
@@ -175,5 +177,32 @@ public static class SeedData
             };
         }
         db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Removes the example cars (and their photos and enquiries) and the sample sellers - used when a beta
+    /// preview goes live. Real cars and sellers are never touched.
+    /// </summary>
+    public static int RemoveSampleData(AppDbContext db, PhotoStorage photos)
+    {
+        var cars = db.Cars.Where(c => c.IsSample).ToList();
+        if (cars.Count == 0)
+            return 0;
+
+        var ids = cars.Select(c => c.Id).ToList();
+        db.Enquiries.RemoveRange(db.Enquiries.Where(e => e.CarId != null && ids.Contains(e.CarId.Value)));
+        db.CarPhotos.RemoveRange(db.CarPhotos.Where(p => ids.Contains(p.CarId)));
+        db.Cars.RemoveRange(cars);
+        db.SaveChanges();
+        foreach (var id in ids)
+            photos.DeleteAll(id);
+
+        // Sample sellers use made-up ".example" email addresses and have no login.
+        var sampleSellers = db.Sellers
+            .Where(s => s.Email.EndsWith(".example") && !s.Cars.Any() && !db.AdminUsers.Any(u => u.SellerId == s.Id))
+            .ToList();
+        db.Sellers.RemoveRange(sampleSellers);
+        db.SaveChanges();
+        return cars.Count;
     }
 }
