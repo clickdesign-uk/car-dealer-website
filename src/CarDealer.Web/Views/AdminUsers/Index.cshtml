@@ -1,0 +1,102 @@
+@model NewStaffViewModel
+@{
+    ViewData["Title"] = "Staff logins";
+    var users = ViewData["Users"] as List<AdminUser> ?? [];
+    var me = ViewData["CurrentUserId"] as int?;
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="a-card">
+            <div class="a-card-header">
+                <h2><i class="bi bi-people text-primary me-2"></i>@users.Count @(users.Count == 1 ? "login" : "logins")</h2>
+                <span class="small text-muted-2">Everyone here can manage cars, enquiries and logins</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table a-table stack-sm">
+                    <thead>
+                        <tr><th>Email</th><th>Last login</th><th class="text-end">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in users)
+                        {
+                            <tr>
+                                <td class="cell-main">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="avatar" style="width:34px;height:34px;font-size:.85rem">@u.Email[..1].ToUpperInvariant()</span>
+                                        <div class="lh-sm">
+                                            <div class="fw-semibold text-ink text-break">@u.Email</div>
+                                            @if (u.Id == me)
+                                            {
+                                                <span class="badge text-bg-light border">You</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td data-label="Last login" class="small">@(u.LastLoginAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", uk) ?? "Never")</td>
+                                <td class="cell-actions">
+                                    <div class="table-actions">
+                                        @if (u.Id == me)
+                                        {
+                                            <a class="btn btn-ghost" asp-controller="AdminAccount" asp-action="Password" title="Change your password" aria-label="Change your password"><i class="bi bi-key"></i></a>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-ghost" type="button" data-bs-toggle="collapse" data-bs-target="#reset-@u.Id" aria-expanded="false" aria-controls="reset-@u.Id" title="Set a new password" aria-label="Set a new password for @u.Email"><i class="bi bi-key"></i></button>
+                                            <form method="post" asp-action="Delete" asp-route-id="@u.Id" class="m-0"
+                                                  onsubmit="return confirm('Remove this login? They will be signed out straight away.')">
+                                                <button type="submit" class="btn btn-ghost text-danger" title="Remove login" aria-label="Remove login for @u.Email" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                            @if (u.Id != me)
+                            {
+                                <tr class="collapse" id="reset-@u.Id">
+                                    <td colspan="3">
+                                        <form method="post" asp-action="ResetPassword" asp-route-id="@u.Id" class="d-flex flex-wrap gap-2 align-items-center">
+                                            <label for="pw-@u.Id" class="small fw-semibold">New password for @u.Email</label>
+                                            <input type="text" id="pw-@u.Id" name="password" class="form-control form-control-sm" style="max-width:260px" minlength="12" required autocomplete="off" placeholder="At least 12 characters" />
+                                            <button type="submit" class="btn btn-sm btn-primary">Set password</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="a-card">
+            <div class="a-card-header">
+                <h2><i class="bi bi-person-plus text-primary me-2"></i>Add a login</h2>
+            </div>
+            <div class="a-card-body">
+                <form method="post" asp-action="Create">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" autocomplete="off" />
+                        <span asp-validation-for="Email" class="text-danger"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" type="text" class="form-control" autocomplete="off" />
+                        <div class="form-text">Send it to them privately. They can change it under <em>Change password</em>.</div>
+                        <span asp-validation-for="Password" class="text-danger"></span>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

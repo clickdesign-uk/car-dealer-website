@@ -1,5 +1,6 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @inject CarDealer.Web.Services.SiteUrl SiteUrl
+@inject CarDealer.Web.Services.Branding Branding
 @inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
 @{
     var dealer = DealerSettings.Value;
@@ -12,7 +13,10 @@
     var path = Context.Request.Path.Value ?? "/";
     var noIndex = DemoSettings.Value.Enabled || Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
     var isAuthed = User.Identity?.IsAuthenticated == true;
-    var addressOneLine = string.IsNullOrWhiteSpace(dealer.Address) ? null : string.Join(", ", dealer.Address.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    var addressOneLine = dealer.AddressOneLine;
+    var logo = Branding.LogoUrl;
+    var theme = Branding.ThemeCss;
+    var whatsApp = dealer.WhatsAppLink();
     bool On(string prefix) => prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
@@ -50,13 +54,17 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site-mobile.css" asp-append-version="true" />
+    @if (theme is not null)
+    {
+        <style>@Html.Raw(theme)</style>
+    }
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="@ViewData["BodyClass"]">
     <partial name="_DemoBanner" />
     <a href="#main" class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-dark" style="z-index:2000">Skip to content</a>
 
-    @if (!string.IsNullOrWhiteSpace(dealer.Phone) || !string.IsNullOrWhiteSpace(dealer.Email) || addressOneLine is not null)
+    @if (!string.IsNullOrWhiteSpace(dealer.Phone) || !string.IsNullOrWhiteSpace(dealer.Email) || addressOneLine is not null || dealer.HoursLines.Count > 0)
     {
         <div class="site-topbar d-none d-md-block">
             <div class="container d-flex justify-content-between align-items-center py-2 gap-3">
@@ -70,10 +78,16 @@
                         <a href="mailto:@dealer.Email"><i class="bi bi-envelope me-1"></i>@dealer.Email</a>
                     }
                 </div>
-                @if (addressOneLine is not null)
-                {
-                    <span class="text-truncate"><i class="bi bi-geo-alt me-1"></i>@addressOneLine</span>
-                }
+                <div class="d-flex gap-4 text-truncate">
+                    @if (dealer.HoursLines.Count > 0)
+                    {
+                        <span class="text-truncate"><i class="bi bi-clock me-1"></i>@dealer.HoursLines[0]</span>
+                    }
+                    @if (addressOneLine is not null)
+                    {
+                        <a class="text-truncate" href="@(dealer.DirectionsUrl ?? "#")" target="_blank" rel="noopener"><i class="bi bi-geo-alt me-1"></i>@addressOneLine</a>
+                    }
+                </div>
             </div>
         </div>
     }
@@ -81,7 +95,14 @@
     <nav class="navbar navbar-expand-lg site-nav sticky-top py-2" aria-label="Main navigation">
         <div class="container">
             <a class="navbar-brand" asp-controller="Home" asp-action="Index">
-                <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span><span>@dealer.Name</span>
+                @if (logo is not null)
+                {
+                    <img src="@logo" alt="@dealer.Name" />
+                }
+                else
+                {
+                    <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span><span>@dealer.Name</span>
+                }
             </a>
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
                     aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
@@ -141,9 +162,24 @@
                         {
                             <li class="d-flex gap-2"><i class="bi bi-telephone"></i><a href="tel:@dealer.PhoneLink">@dealer.Phone</a></li>
                         }
+                        @if (whatsApp is not null)
+                        {
+                            <li class="d-flex gap-2"><i class="bi bi-whatsapp"></i><a href="@whatsApp" target="_blank" rel="noopener">WhatsApp us</a></li>
+                        }
                         @if (!string.IsNullOrWhiteSpace(dealer.Email))
                         {
                             <li class="d-flex gap-2"><i class="bi bi-envelope"></i><a href="mailto:@dealer.Email">@dealer.Email</a></li>
+                        }
+                        @if (dealer.HoursLines.Count > 0)
+                        {
+                            <li class="d-flex gap-2"><i class="bi bi-clock"></i><span>@foreach (var line in dealer.HoursLines)
+                            {
+                                @line<br />
+                            }</span></li>
+                        }
+                        @if (dealer.DirectionsUrl is not null)
+                        {
+                            <li class="d-flex gap-2"><i class="bi bi-signpost-split"></i><a href="@dealer.DirectionsUrl" target="_blank" rel="noopener">Get directions</a></li>
                         }
                     </ul>
                 </div>

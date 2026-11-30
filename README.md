@@ -4,7 +4,7 @@
 
 Built with ASP.NET Core 10 and MySQL. Free and open source (MIT).
 
-> **Early release.** All the core features are in. Please report anything that doesn't work.
+> **Version 1.0.0.** See the [changelog](CHANGELOG.md). Please report anything that doesn't work.
 >
 > **Live demo:** [traffordcars.com](https://traffordcars.com) - browse the sample cars and try the dealer admin (login shown on the login page; resets every night).
 
@@ -91,7 +91,12 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 | `Dealer:Tagline` | `Dealer__Tagline` | Short line for the home page and Google |
 | `Dealer:Phone` | `Dealer__Phone` | Click-to-call number |
 | `Dealer:Email` | `Dealer__Email` | Where enquiries are sent |
-| `Dealer:Address` | `Dealer__Address` | Shown on the contact page |
+| `Dealer:Address` | `Dealer__Address` | Address, lines separated by `\n`. Adds a "Get directions" link |
+| `Dealer:OpeningHours` | `Dealer__OpeningHours` | e.g. `Mon-Fri: 9am-6pm\nSat: 9am-5pm\nSun: Closed` |
+| `Dealer:WhatsApp` | `Dealer__WhatsApp` | WhatsApp number; shows WhatsApp buttons |
+| `Dealer:PrimaryColour` | `Dealer__PrimaryColour` | Brand colour as hex, e.g. `#0b6efd` (default red) |
+| `Dealer:LogoUrl` | `Dealer__LogoUrl` | Optional logo address. Usually the logo is uploaded in the admin instead |
+| `Dealer:MapUrl` | `Dealer__MapUrl` | Optional Google Maps link (otherwise made from the address) |
 | `Dealer:FcaStatement` | `Dealer__FcaStatement` | Finance wording for the footer, if you offer finance |
 | `Dvla:ApiKey` | `Dvla__ApiKey` | Number plate lookup |
 | `Dvsa:ClientId`, `ClientSecret`, `TenantId`, `ApiKey` | `Dvsa__ClientId` ... | MOT history (all four needed) |
@@ -121,6 +126,31 @@ Any SMTP service works (your email provider, Microsoft 365, Brevo, Mailgun, Amaz
 If SMTP isn't set up, enquiries are still saved and shown in the admin.
 
 Never commit real passwords or API keys.
+
+## Releases
+
+Each release is a git tag (`v1.0.0`, `v1.1.0` ...) listed in the [changelog](CHANGELOG.md).
+
+- **Live dealer sites** should run a tagged release, not `main`, so they only change when you choose.
+- **Upgrading** a site means changing the tag it uses and redeploying. Database changes are applied automatically on start.
+- Version numbers: the last number for fixes (1.0.1), the middle one for new features (1.1.0),
+  the first one for changes that need settings updated (2.0.0).
+
+To make a release (maintainers):
+
+```bash
+# update <Version> in src/CarDealer.Web/CarDealer.Web.csproj and CHANGELOG.md, merge to main, then:
+git checkout main && git pull
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+## Running several dealer sites
+
+One copy of this code can run any number of dealer websites: each one is just its own database and settings.
+A typical setup is one small private "site" repository per dealer that holds only the deployment settings
+and builds a tagged release of this repository. Everything that's different per dealer - name, logo, colour,
+contact details, email and API keys - is configuration, so you never need to fork or edit the code.
 
 ## Project structure
 

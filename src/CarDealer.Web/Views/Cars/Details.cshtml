@@ -233,6 +233,10 @@
                             {
                                 <a class="btn btn-primary btn-lg" href="tel:@dealer.PhoneLink"><i class="bi bi-telephone me-2"></i>Call @dealer.Phone</a>
                             }
+                            @if (dealer.WhatsAppLink($"Hi, I'm interested in the {Model.Title} ({Model.PriceText}): {pageUrl}") is string wa)
+                            {
+                                <a class="btn btn-whatsapp" href="@wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-2"></i>WhatsApp us</a>
+                            }
                             <a class="btn btn-outline-primary" href="#enquire"><i class="bi bi-chat-left-text me-2"></i>Send an enquiry</a>
                         </div>
                     }
@@ -257,7 +261,21 @@
                         {
                             <li><i class="bi bi-envelope me-2"></i><a href="mailto:@dealer.Email">@dealer.Email</a></li>
                         }
+                        @if (dealer.DirectionsUrl is not null)
+                        {
+                            <li><i class="bi bi-signpost-split me-2"></i><a href="@dealer.DirectionsUrl" target="_blank" rel="noopener">Get directions</a></li>
+                        }
                     </ul>
+                    @if (dealer.HoursLines.Count > 0)
+                    {
+                        <div class="small mt-3 pt-3 border-top border-secondary">
+                            <div class="fw-semibold text-white mb-1"><i class="bi bi-clock me-2"></i>Opening hours</div>
+                            @foreach (var line in dealer.HoursLines)
+                            {
+                                <div>@line</div>
+                            }
+                        </div>
+                    }
                 </div>
             </div>
         </div>

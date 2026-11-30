@@ -19,6 +19,8 @@
                     <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
                     <a href="#contact" class="btn btn-outline-light btn-lg">Talk to us</a>
                 </div>
+                @if (Model.StockCount > 0)
+                {
                 <div class="hero-stats d-flex flex-wrap gap-5">
                     <div class="stat"><strong>@Model.StockCount</strong><span>Cars in stock</span></div>
                     <div class="stat"><strong>@Model.Makes.Count</strong><span>@(Model.Makes.Count == 1 ? "Make" : "Makes") available</span></div>
@@ -27,6 +29,7 @@
                         <div class="stat"><strong>@from.ToString("C0", uk)</strong><span>Prices from</span></div>
                     }
                 </div>
+                }
             </div>
         </div>
     </div>
@@ -166,7 +169,9 @@
             <div class="row align-items-center g-4 position-relative" style="z-index:1">
                 <div class="col-lg-8">
                     <h2 class="mb-2">Ready to find your next car?</h2>
-                    <p class="mb-0 opacity-75">Browse @Model.StockCount @(Model.StockCount == 1 ? "car" : "cars") in stock, or tell us what you're looking for.</p>
+                    <p class="mb-0 opacity-75">@(Model.StockCount > 0
+                        ? $"Browse {Model.StockCount} {(Model.StockCount == 1 ? "car" : "cars")} in stock, or tell us what you're looking for."
+                        : "New stock is on its way - tell us what you're looking for and we'll let you know.")</p>
                 </div>
                 <div class="col-lg-4 text-lg-end">
                     <a asp-controller="Cars" asp-action="Index" class="btn btn-light btn-lg text-ink">Browse cars</a>
@@ -187,9 +192,20 @@
                     {
                         <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-envelope"></i></span><div><div class="small text-muted-2">Email</div><a class="fw-bold text-ink" href="mailto:@dealer.Email">@dealer.Email</a></div></li>
                     }
+                    @if (dealer.WhatsAppLink() is string wa)
+                    {
+                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-whatsapp"></i></span><div><div class="small text-muted-2">WhatsApp</div><a class="fw-bold text-ink" href="@wa" target="_blank" rel="noopener">Message us</a></div></li>
+                    }
                     @if (!string.IsNullOrWhiteSpace(dealer.Address))
                     {
-                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-geo-alt"></i></span><div><div class="small text-muted-2">Visit us</div><span class="fw-bold text-ink" style="white-space:pre-line">@dealer.Address</span></div></li>
+                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-geo-alt"></i></span><div><div class="small text-muted-2">Visit us</div><span class="fw-bold text-ink" style="white-space:pre-line">@dealer.Address</span>@if (dealer.DirectionsUrl is not null)
+                            {
+                                <div><a class="small" href="@dealer.DirectionsUrl" target="_blank" rel="noopener">Get directions</a></div>
+                            }</div></li>
+                    }
+                    @if (dealer.HoursLines.Count > 0)
+                    {
+                        <li class="d-flex gap-3 align-items-center"><span class="tile-icon m-0" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-clock"></i></span><div><div class="small text-muted-2">Opening hours</div><span class="fw-bold text-ink">@string.Join(" · ", dealer.HoursLines)</span></div></li>
                     }
                 </ul>
             </div>

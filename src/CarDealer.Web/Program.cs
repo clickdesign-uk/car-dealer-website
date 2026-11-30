@@ -36,6 +36,7 @@ builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo")
 builder.Services.AddHostedService<DemoReset>();
 builder.Services.AddSingleton<PhotoStorage>();
 builder.Services.AddSingleton<SiteUrl>();
+builder.Services.AddSingleton<Branding>();
 builder.Services.AddSingleton<EmailSender>();
 builder.Services.AddMemoryCache();
 
@@ -65,6 +66,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; // HTTPS-only on the live site
         o.ExpireTimeSpan = TimeSpan.FromDays(14);
         o.SlidingExpiration = true;
+        // Signs people out straight away if their login is removed or their password changes.
+        o.Events.OnValidatePrincipal = AdminSession.ValidateAsync;
     });
 builder.Services.AddAuthorization();
 

@@ -48,9 +48,27 @@
                     {
                         <li class="d-flex gap-3"><i class="bi bi-envelope fs-5"></i><div><div class="small opacity-75">Email</div><a class="fw-bold" href="mailto:@dealer.Email">@dealer.Email</a></div></li>
                     }
+                    @if (dealer.WhatsAppLink() is string wa)
+                    {
+                        <li class="d-flex gap-3"><i class="bi bi-whatsapp fs-5"></i><div><div class="small opacity-75">WhatsApp</div><a class="fw-bold" href="@wa" target="_blank" rel="noopener">Message us</a></div></li>
+                    }
                     @if (!string.IsNullOrWhiteSpace(dealer.Address))
                     {
-                        <li class="d-flex gap-3"><i class="bi bi-geo-alt fs-5"></i><div><div class="small opacity-75">Visit us</div><span class="fw-bold text-white" style="white-space:pre-line">@dealer.Address</span></div></li>
+                        <li class="d-flex gap-3"><i class="bi bi-geo-alt fs-5"></i><div><div class="small opacity-75">Visit us</div><span class="fw-bold text-white" style="white-space:pre-line">@dealer.Address</span>
+                            @if (dealer.DirectionsUrl is not null)
+                            {
+                                <div><a class="small" href="@dealer.DirectionsUrl" target="_blank" rel="noopener"><i class="bi bi-signpost-split me-1"></i>Get directions</a></div>
+                            }
+                        </div></li>
+                    }
+                    @if (dealer.HoursLines.Count > 0)
+                    {
+                        <li class="d-flex gap-3"><i class="bi bi-clock fs-5"></i><div><div class="small opacity-75">Opening hours</div>
+                            @foreach (var line in dealer.HoursLines)
+                            {
+                                <div class="fw-semibold text-white">@line</div>
+                            }
+                        </div></li>
                     }
                 </ul>
             </div>
