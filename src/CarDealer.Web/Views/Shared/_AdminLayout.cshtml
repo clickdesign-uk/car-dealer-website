@@ -1,5 +1,6 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @inject CarDealer.Web.Data.AppDbContext Db
+@inject CarDealer.Web.Services.Branding Branding
 @{
     var dealer = DealerSettings.Value;
     var controller = (ViewContext.RouteData.Values["controller"] as string ?? "").ToLowerInvariant();
@@ -28,6 +29,10 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin-mobile.css" asp-append-version="true" />
+    @if (Branding.ThemeCss is string theme)
+    {
+        <style>@Html.Raw(theme)</style>
+    }
 </head>
 <body class="admin">
     <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
@@ -51,6 +56,11 @@
                 }
             </a>
 
+            <div class="nav-section">Settings</div>
+            <a asp-controller="AdminBranding" asp-action="Index" class="@Active("adminbranding")"><i class="bi bi-palette"></i>Logo &amp; branding</a>
+            <a asp-controller="AdminUsers" asp-action="Index" class="@Active("adminusers")"><i class="bi bi-people"></i>Staff logins</a>
+            <a asp-controller="AdminAccount" asp-action="Password" class="@Active("adminaccount", "password")"><i class="bi bi-key"></i>Change password</a>
+
             <div class="nav-section">Website</div>
             <a href="/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i>View website</a>
         </nav>
@@ -58,7 +68,7 @@
             <span class="avatar" style="width:36px;height:36px">@userName[..1].ToUpperInvariant()</span>
             <div class="flex-grow-1 small lh-sm overflow-hidden">
                 <div class="text-white fw-semibold text-truncate">@userName</div>
-                <div class="text-truncate">Administrator</div>
+                <div class="text-truncate">Car Dealer Website @("v" + typeof(CarDealer.Web.Models.Car).Assembly.GetName().Version?.ToString(3))</div>
             </div>
             <form method="post" asp-controller="AdminAccount" asp-action="Logout" class="m-0">
                 <button type="submit" class="btn btn-sm btn-ghost text-white-50" title="Log out" aria-label="Log out" data-no-loading="1"><i class="bi bi-box-arrow-right"></i></button>
