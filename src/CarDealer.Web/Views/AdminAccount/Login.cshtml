@@ -1,9 +1,15 @@
 @model LoginViewModel
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
 @{
     ViewData["Title"] = "Dealer login";
     ViewData["NoIndex"] = true;
     var dealer = DealerSettings.Value;
+    var demo = DemoSettings.Value;
+    if (demo.Enabled && string.IsNullOrEmpty(Model.Email))
+    {
+        Model.Email = demo.AdminEmail;
+    }
 }
 
 <div class="auth-wrap">
@@ -24,6 +30,16 @@
             <div class="col-md-7 p-4 p-md-5">
                 <h1 class="h3 mb-1">Dealer login</h1>
                 <p class="text-muted-2 mb-4">Staff only. Looking for a car? <a asp-controller="Cars" asp-action="Index">Browse our stock</a>.</p>
+
+                @if (demo.Enabled)
+                {
+                    <div class="alert alert-warning small">
+                        <strong><i class="bi bi-magic me-1"></i>Try the demo admin</strong><br />
+                        Email: <code>@demo.AdminEmail</code><br />
+                        Password: <code>@demo.AdminPassword</code><br />
+                        Add cars, upload photos and look up number plates. Everything resets every night.
+                    </div>
+                }
 
                 <form method="post" asp-controller="AdminAccount" asp-action="Login">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>

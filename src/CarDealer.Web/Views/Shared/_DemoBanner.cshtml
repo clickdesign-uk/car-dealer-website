@@ -1,0 +1,18 @@
+@inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
+@{
+    var demo = DemoSettings.Value;
+}
+@if (demo.Enabled)
+{
+    <div class="demo-banner" role="note">
+        <div class="container d-flex flex-wrap align-items-center justify-content-center gap-2 py-2 small">
+            <span class="badge bg-warning text-dark">DEMO</span>
+            <span>This is a demo site with sample cars. Try the dealer admin - everything resets every night.</span>
+            @if (User.Identity?.IsAuthenticated != true)
+            {
+                <a asp-controller="AdminAccount" asp-action="Login" class="fw-semibold text-white text-decoration-underline">Try the admin</a>
+            }
+            <a href="https://github.com/clickdesign-uk/car-dealer-website" target="_blank" rel="noopener" class="text-white-50"><i class="bi bi-github me-1"></i>Get the code</a>
+        </div>
+    </div>
+}
