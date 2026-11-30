@@ -1,7 +1,10 @@
 @model HomeViewModel
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
 @{
     var dealer = DealerSettings.Value;
+    var market = MarketSettings.Value;
+    var isMarket = market.Enabled;
     ViewData["Title"] = "Quality used cars";
     ViewData["Description"] = dealer.Tagline ?? $"Quality used cars for sale at {dealer.Name}. Browse our stock, see full MOT history and get in touch.";
     var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
@@ -12,17 +15,37 @@
     <div class="container">
         <div class="row">
             <div class="col-lg-7">
-                <span class="hero-badge mb-4"><i class="bi bi-shield-check text-success"></i>Full MOT history &middot; Clear, honest prices</span>
-                <h1 class="mb-3">Find your next car at <span class="accent">@dealer.Name</span></h1>
-                <p class="lead mb-4">@(dealer.Tagline ?? "Hand-picked used cars, checked and fairly priced. See every car's MOT history before you visit.")</p>
-                <div class="d-flex flex-wrap gap-2 mb-5">
-                    <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
-                    <a href="#contact" class="btn btn-outline-light btn-lg">Talk to us</a>
-                </div>
+                @if (isMarket)
+                {
+                    <span class="hero-badge mb-4"><i class="bi bi-geo-alt-fill text-success"></i>Local dealers &middot; Private sellers &middot; Full MOT history</span>
+                    <h1 class="mb-3">Used cars for sale in <span class="accent">@market.Area</span></h1>
+                    <p class="lead mb-4">@(dealer.Tagline ?? $"Every car from {market.Area}'s local dealers and private sellers, in one place. Check the MOT history, then contact the seller directly.")</p>
+                    <div class="d-flex flex-wrap gap-2 mb-5">
+                        <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
+                        @if (market.PrivateSellers)
+                        {
+                            <a asp-controller="Sell" asp-action="Index" class="btn btn-outline-light btn-lg"><i class="bi bi-tag me-2"></i>Sell your car</a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <span class="hero-badge mb-4"><i class="bi bi-shield-check text-success"></i>Full MOT history &middot; Clear, honest prices</span>
+                    <h1 class="mb-3">Find your next car at <span class="accent">@dealer.Name</span></h1>
+                    <p class="lead mb-4">@(dealer.Tagline ?? "Hand-picked used cars, checked and fairly priced. See every car's MOT history before you visit.")</p>
+                    <div class="d-flex flex-wrap gap-2 mb-5">
+                        <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
+                        <a href="#contact" class="btn btn-outline-light btn-lg">Talk to us</a>
+                    </div>
+                }
                 @if (Model.StockCount > 0)
                 {
                 <div class="hero-stats d-flex flex-wrap gap-5">
-                    <div class="stat"><strong>@Model.StockCount</strong><span>Cars in stock</span></div>
+                    <div class="stat"><strong>@Model.StockCount</strong><span>@(isMarket ? "Cars for sale" : "Cars in stock")</span></div>
+                    @if (isMarket && Model.Dealers.Count > 0)
+                    {
+                        <div class="stat"><strong>@(Model.Dealers.Count >= 8 ? "8+" : Model.Dealers.Count.ToString())</strong><span>Local @(Model.Dealers.Count == 1 ? "dealer" : "dealers")</span></div>
+                    }
                     <div class="stat"><strong>@Model.Makes.Count</strong><span>@(Model.Makes.Count == 1 ? "Make" : "Makes") available</span></div>
                     @if (Model.LowestPrice is decimal from)
                     {
@@ -124,6 +147,68 @@
     </div>
 </section>
 
+@if (isMarket && Model.Dealers.Count > 0)
+{
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
+                <div><div class="section-eyebrow">Buy local</div><h2>@market.Area dealers</h2></div>
+                <a asp-controller="Dealers" asp-action="Index" class="btn btn-light">All dealers <i class="bi bi-arrow-right ms-1"></i></a>
+            </div>
+            <div class="row g-3">
+                @foreach (var d in Model.Dealers)
+                {
+                    <div class="col-sm-6 col-lg-3">
+                        <a class="dealer-tile" asp-controller="Dealers" asp-action="Details" asp-route-slug="@d.Slug">
+                            <partial name="_SellerMark" model="d" />
+                            <div class="min-w-0">
+                                <div class="fw-bold text-truncate">@d.Name</div>
+                                <div class="small text-muted-2 text-truncate">@(d.PostcodeArea ?? market.Area)</div>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@if (isMarket && (market.PrivateSellers || market.DealerSignup))
+{
+    <section class="section bg-white-section">
+        <div class="container">
+            <div class="row g-4">
+                @if (market.PrivateSellers)
+                {
+                    <div class="col-lg-6">
+                        <div class="why-card h-100">
+                            <div class="why-icon"><i class="bi bi-tag"></i></div>
+                            <h3>Selling your car?</h3>
+                            <p class="text-muted-2">Advertise it to buyers in @market.Area in a few minutes. Enter your reg - we fill in the details - add photos and a price. We check every advert before it goes live.</p>
+                            @if (!string.IsNullOrWhiteSpace(market.PrivateFeeText))
+                            {
+                                <p class="small fw-semibold mb-3">@market.PrivateFeeText</p>
+                            }
+                            <a asp-controller="Sell" asp-action="Index" class="btn btn-primary">Sell your car</a>
+                        </div>
+                    </div>
+                }
+                @if (market.DealerSignup)
+                {
+                    <div class="col-lg-6">
+                        <div class="why-card h-100">
+                            <div class="why-icon"><i class="bi bi-shop"></i></div>
+                            <h3>Are you a local dealer?</h3>
+                            <p class="text-muted-2">Put your stock in front of @market.Area buyers. Your own dealer page, enquiries straight to your inbox, and bulk upload by CSV.</p>
+                            <a asp-controller="Sell" asp-action="Join" class="btn btn-dark">List your dealership</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
 @if (Model.Makes.Count > 1)
 {
     <section class="section">
@@ -158,7 +243,7 @@
             <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-clipboard2-check"></i></div><h3>Full MOT history</h3><p class="mb-0 text-muted-2">See MOT results, advisories and recorded mileage on each car's page, from the official DVSA records.</p></div></div>
             <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-tag"></i></div><h3>Clear pricing</h3><p class="mb-0 text-muted-2">Every car is listed with its price, mileage and full specification up front.</p></div></div>
             <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-tree"></i></div><h3>ULEZ info</h3><p class="mb-0 text-muted-2">We show which cars are ULEZ compliant, so you can drive into clean air zones with confidence.</p></div></div>
-            <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-headset"></i></div><h3>Friendly local team</h3><p class="mb-0 text-muted-2">Questions about a car, part-exchange or viewing? We're happy to help.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="why-card"><div class="why-icon"><i class="bi bi-headset"></i></div><h3>@(isMarket ? "Buy local" : "Friendly local team")</h3><p class="mb-0 text-muted-2">@(isMarket ? $"Every seller is in or near {market.Area}, so viewing and test drives are easy." : "Questions about a car, part-exchange or viewing? We're happy to help.")</p></div></div>
         </div>
     </div>
 </section>

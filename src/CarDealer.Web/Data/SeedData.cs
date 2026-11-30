@@ -126,4 +126,54 @@ public static class SeedData
         }
         db.SaveChanges();
     }
+
+    /// <summary>
+    /// Marketplace only: a few sample dealers and a private seller, with some of the sample cars given to them,
+    /// so the marketplace pages have something to show. Does nothing once any seller exists.
+    /// </summary>
+    public static void AddSampleSellers(AppDbContext db)
+    {
+        if (db.Sellers.Any())
+            return;
+
+        var now = DateTime.UtcNow;
+        var northside = new Seller
+        {
+            Type = SellerType.Dealer, Status = SellerStatus.Approved, Name = "Northside Motors", Slug = "northside-motors",
+            Email = "sales@northside.example", Phone = "01204 000001", Address = "1 Example Road\nBolton", Postcode = "BL1 1AA",
+            OpeningHours = "Mon-Fri 9am-6pm | Sat 9am-5pm | Sun closed",
+            About = "Family-run dealer specialising in quality small cars. Sample data - not a real business.",
+            CreatedAt = now, ApprovedAt = now,
+        };
+        var valley = new Seller
+        {
+            Type = SellerType.Dealer, Status = SellerStatus.Approved, Name = "Valley Car Sales", Slug = "valley-car-sales",
+            Email = "hello@valley.example", Phone = "01204 000002", Address = "2 Sample Street\nBolton", Postcode = "BL3 2BB",
+            OpeningHours = "Mon-Sat 9am-6pm | Sun 10am-4pm",
+            About = "SUVs, estates and family cars. Sample data - not a real business.",
+            CreatedAt = now, ApprovedAt = now,
+        };
+        var privateSeller = new Seller
+        {
+            Type = SellerType.Private, Status = SellerStatus.Approved, Name = "Sam", Slug = "sam",
+            Email = "sam@private.example", ShowPhone = false, Postcode = "BL5 3CC", CreatedAt = now, ApprovedAt = now,
+        };
+        db.Sellers.AddRange(northside, valley, privateSeller);
+        db.SaveChanges();
+
+        // Share out the site's own sample cars, leaving a few as the owner's stock.
+        var cars = db.Cars.Where(c => c.SellerId == null).OrderBy(c => c.Id).ToList();
+        for (var i = 0; i < cars.Count; i++)
+        {
+            cars[i].SellerId = (i % 4) switch
+            {
+                1 => northside.Id,
+                2 => valley.Id,
+                3 when i == 3 => privateSeller.Id,
+                3 => northside.Id,
+                _ => null,
+            };
+        }
+        db.SaveChanges();
+    }
 }

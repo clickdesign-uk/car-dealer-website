@@ -10,6 +10,10 @@ public class Enquiry
     public int? CarId { get; set; }
     public Car? Car { get; set; }
 
+    /// <summary>Marketplace: the seller this enquiry is for. Empty = the site owner.</summary>
+    public int? SellerId { get; set; }
+    public Seller? Seller { get; set; }
+
     /// <summary>Copy of the car title at the time, so it still makes sense if the car is deleted.</summary>
     [StringLength(200)]
     public string? CarTitle { get; set; }
@@ -38,6 +42,9 @@ public class Enquiry
 public class EnquiryForm
 {
     public int? CarId { get; set; }
+
+    /// <summary>Set when sent from a dealer's page.</summary>
+    public int? SellerId { get; set; }
 
     [Required(ErrorMessage = "Please enter your name."), StringLength(100)]
     public string Name { get; set; } = "";

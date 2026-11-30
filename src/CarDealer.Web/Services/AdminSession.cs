@@ -25,6 +25,8 @@ public static class AdminSession
             new(ClaimTypes.Role, "Admin"),
             new(StampClaim, user.SecurityStamp),
         };
+        if (user.SellerId is int sellerId)
+            claims.Add(new Claim(CurrentUser.SellerClaim, sellerId.ToString()));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
 
@@ -39,7 +41,8 @@ public static class AdminSession
 
     /// <summary>
     /// Runs for every request that has an admin cookie. A login that was removed, or whose password
-    /// changed since the cookie was issued, is signed out straight away.
+    /// changed since the cookie was issued, is signed out straight away. So is anyone whose
+    /// dealer account has been suspended.
     /// </summary>
     public static async Task ValidateAsync(CookieValidatePrincipalContext context)
     {
@@ -49,8 +52,11 @@ public static class AdminSession
 
         if (principal is not null && UserId(principal) is int id && stamp is not null)
         {
+            var sellerId = int.TryParse(principal.FindFirstValue(CurrentUser.SellerClaim), out var s) ? s : (int?)null;
             var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-            valid = await db.AdminUsers.AsNoTracking().AnyAsync(u => u.Id == id && u.SecurityStamp == stamp);
+            valid = await db.AdminUsers.AsNoTracking().AnyAsync(u =>
+                u.Id == id && u.SecurityStamp == stamp && u.SellerId == sellerId &&
+                (u.Seller == null || u.Seller.Status != SellerStatus.Suspended));
         }
 
         if (!valid)

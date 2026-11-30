@@ -2,6 +2,28 @@
 
 All notable changes. Dealer sites are pinned to a release tag (e.g. `v1.0.0`); see "Releases" in the README.
 
+## 1.1.0 - 2026-11-30
+
+Optional **marketplace mode** (`Marketplace__Enabled=true`). Nothing changes for single-dealer sites.
+
+### Marketplace
+- Dealers: sign-up at `/join` with owner approval, dealer list at `/dealers` and a page for each dealer
+  (logo, address, hours, directions, "About us", all their cars, message form).
+- Private sellers: sign-up at `/sell`, simplified "My adverts" admin. Adverts are checked by the site owner before
+  going live (and again after changes); the owner can approve or send back with a note, and the seller is emailed.
+- Each car shows who is selling it; enquiries, calls and WhatsApp go to that seller.
+- Search filters for "Dealers only / Private sellers" and by dealer. Home page shows local dealers and
+  "Sell your car" / "List your dealership".
+- Sales and commission: sale price recorded when a car is marked sold, commission worked out from each seller's rate,
+  monthly report per seller with CSV export, "mark paid".
+- Owner admin: Dealers & sellers (approve, suspend, commission, details, logo), Adverts to check, list cars for any seller.
+- Sellers only see and manage their own cars, enquiries, logins and imports. Suspended sellers are signed out and their
+  cars hidden.
+- Terms page and marketplace wording in the privacy notice (drafts - get them checked).
+
+### Upgrading
+- Database changes are applied automatically on start (new `Sellers` table and columns).
+
 ## 1.0.0 - 2026-11-30
 
 First release for live dealer websites.

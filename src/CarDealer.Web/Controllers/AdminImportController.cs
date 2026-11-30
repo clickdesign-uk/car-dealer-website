@@ -11,7 +11,7 @@ namespace CarDealer.Web.Controllers;
 
 [Authorize]
 [Route("admin/import")]
-public class AdminImportController(AppDbContext db, IOptions<DemoOptions> demo, ILogger<AdminImportController> logger) : Controller
+public class AdminImportController(AppDbContext db, CurrentUser me, IOptions<DemoOptions> demo, ILogger<AdminImportController> logger) : Controller
 {
     private const long MaxCsvBytes = 5 * 1024 * 1024;
 
@@ -26,7 +26,7 @@ public class AdminImportController(AppDbContext db, IOptions<DemoOptions> demo, 
     [HttpGet("export.csv")]
     public async Task<IActionResult> Export()
     {
-        var cars = await db.Cars.AsNoTracking().OrderBy(c => c.Make).ThenBy(c => c.Model).ToListAsync();
+        var cars = await me.Cars(db).AsNoTracking().OrderBy(c => c.Make).ThenBy(c => c.Model).ToListAsync();
         var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(StockCsv.Export(cars))).ToArray();
         return File(bytes, "text/csv", $"stock-{DateTime.UtcNow:yyyy-MM-dd}.csv");
     }
@@ -39,6 +39,11 @@ public class AdminImportController(AppDbContext db, IOptions<DemoOptions> demo, 
     [RequestSizeLimit(MaxCsvBytes)]
     public async Task<IActionResult> Import(IFormFile? file)
     {
+        if ((await me.SellerAsync(db))?.Type == SellerType.Private)
+        {
+            TempData["Error"] = "Please add your car with the \"Add a car\" form.";
+            return RedirectToAction(nameof(Index));
+        }
         if (file is null || file.Length == 0)
         {
             TempData["Error"] = "Choose a CSV file to import.";
@@ -61,7 +66,29 @@ public class AdminImportController(AppDbContext db, IOptions<DemoOptions> demo, 
 
         // Two rows with the same registration in one file: keep the last one.
         var regs = good.Where(c => c.Registration is not null).Select(c => c.Registration!).Distinct().ToList();
-        var existing = await db.Cars.Where(c => c.Registration != null && regs.Contains(c.Registration))
+        // Only the site owner can feature cars or approve adverts.
+        if (!me.IsOwner)
+        {
+            foreach (var c in good)
+            {
+                c.Featured = false;
+                if (c.Status is CarStatus.Pending or CarStatus.Rejected)
+                    c.Status = CarStatus.Draft;
+            }
+        }
+
+        // Registrations already listed by someone else can't be imported.
+        var takenElsewhere = me.IsOwner ? new List<string>() : await db.Cars
+            .Where(c => c.Registration != null && regs.Contains(c.Registration) && c.SellerId != me.SellerId)
+            .Select(c => c.Registration!).ToListAsync();
+        if (takenElsewhere.Count > 0)
+        {
+            errors.AddRange(takenElsewhere.Select(r => $"{r}: already listed by another seller, skipped."));
+            good = good.Where(c => c.Registration is null || !takenElsewhere.Contains(c.Registration)).ToList();
+            regs = regs.Except(takenElsewhere).ToList();
+        }
+
+        var existing = await me.Cars(db).Where(c => c.Registration != null && regs.Contains(c.Registration))
                                     .ToDictionaryAsync(c => c.Registration!);
 
         var newCars = good.Count(c => c.Registration is null || !existing.ContainsKey(c.Registration));
@@ -84,6 +111,7 @@ public class AdminImportController(AppDbContext db, IOptions<DemoOptions> demo, 
             else
             {
                 car.CreatedAt = car.UpdatedAt = now;
+                car.SellerId = me.SellerId;
                 db.Cars.Add(car);
                 if (car.Registration is not null)
                     existing[car.Registration] = car;

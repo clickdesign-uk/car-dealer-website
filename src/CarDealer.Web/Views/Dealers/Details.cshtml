@@ -1,0 +1,107 @@
+@model Seller
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@{
+    var dealer = DealerSettings.Value;
+    var cars = ViewData["Cars"] as List<Car> ?? new List<Car>();
+    var enquiry = ViewData["Enquiry"] as EnquiryForm ?? new EnquiryForm { SellerId = Model.Id };
+    ViewData["Title"] = $"{Model.Name} - used cars";
+    ViewData["Description"] = $"{cars.Count} used cars for sale at {Model.Name}" + (Model.PostcodeArea is null ? "." : $", {Model.PostcodeArea}.");
+    var whatsApp = Model.WhatsAppLink($"Hi, I found you on {dealer.Name}");
+}
+
+<section class="page-header">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-2">
+                <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li class="breadcrumb-item"><a asp-action="Index">Dealers</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
+            </ol>
+        </nav>
+        <div class="d-flex align-items-center gap-3">
+            <partial name="_SellerMark" model="Model" view-data='new ViewDataDictionary(ViewData) { ["Size"] = "seller-logo-lg" }' />
+            <div class="min-w-0">
+                <h1 class="mb-1">@Model.Name</h1>
+                <div class="text-muted-2">@cars.Count @((cars.Count == 1 ? "car" : "cars") + " for sale" + (Model.PostcodeArea is null ? "" : " · " + Model.PostcodeArea))</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-8 order-2 order-lg-1">
+            @if (cars.Count == 0)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-car-front"></i>
+                    <h2 class="h5 mt-3">No cars listed right now</h2>
+                    <p class="text-muted-2 mb-0">Send @Model.Name a message and tell them what you're looking for.</p>
+                </div>
+            }
+            else
+            {
+                <div class="row g-4">
+                    @foreach (var car in cars)
+                    {
+                        <div class="col-sm-6"><partial name="_CarCard" model="car" /></div>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.About))
+            {
+                <div class="detail-card mt-4">
+                    <h2 class="h5">About @Model.Name</h2>
+                    <p class="mb-0" style="white-space:pre-line">@Model.About</p>
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-4 order-1 order-lg-2">
+            <div class="detail-card">
+                <div class="d-grid gap-2 mb-3">
+                    @if (Model.ShowPhone && !string.IsNullOrWhiteSpace(Model.Phone))
+                    {
+                        <a class="btn btn-primary btn-lg" href="tel:@Model.PhoneLink"><i class="bi bi-telephone me-2"></i>Call @Model.Phone</a>
+                    }
+                    @if (whatsApp is not null)
+                    {
+                        <a class="btn btn-success btn-lg" href="@whatsApp" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-2"></i>WhatsApp</a>
+                    }
+                    <a class="btn btn-light btn-lg" href="#message"><i class="bi bi-envelope me-2"></i>Send a message</a>
+                </div>
+                <ul class="list-unstyled small d-grid gap-2 mb-0">
+                    @if (Model.AddressLines.Count > 0)
+                    {
+                        <li class="d-flex gap-2"><i class="bi bi-geo-alt"></i><span>@string.Join(", ", Model.AddressLines)@(Model.Postcode is null ? "" : ", " + Model.Postcode)</span></li>
+                    }
+                    @if (Model.DirectionsUrl is string directions)
+                    {
+                        <li class="d-flex gap-2"><i class="bi bi-signpost-split"></i><a href="@directions" target="_blank" rel="noopener">Get directions</a></li>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Website))
+                    {
+                        <li class="d-flex gap-2"><i class="bi bi-globe"></i><a href="@Model.Website" target="_blank" rel="noopener nofollow">Visit website</a></li>
+                    }
+                    @if (Model.HoursLines.Count > 0)
+                    {
+                        <li class="d-flex gap-2"><i class="bi bi-clock"></i><span>@foreach (var line in Model.HoursLines)
+                        {
+                            @line<br />
+                        }</span></li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="detail-card mt-4" id="message">
+        <h2 class="h5 mb-3">Message @Model.Name</h2>
+        <partial name="_EnquiryForm" model="enquiry" />
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

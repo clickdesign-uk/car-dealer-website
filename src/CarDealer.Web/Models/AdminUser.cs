@@ -20,6 +20,10 @@ public class AdminUser
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAt { get; set; }
+
+    /// <summary>Marketplace: the dealer or private seller this login belongs to. Empty = site owner / staff.</summary>
+    public int? SellerId { get; set; }
+    public Seller? Seller { get; set; }
 }
 
 public class LoginViewModel

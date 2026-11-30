@@ -1,11 +1,21 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @inject CarDealer.Web.Data.AppDbContext Db
 @inject CarDealer.Web.Services.Branding Branding
+@inject CarDealer.Web.Services.CurrentUser Me
+@using Microsoft.EntityFrameworkCore
 @{
     var dealer = DealerSettings.Value;
     var controller = (ViewContext.RouteData.Values["controller"] as string ?? "").ToLowerInvariant();
     var action = (ViewContext.RouteData.Values["action"] as string ?? "").ToLowerInvariant();
-    var newEnquiries = Db.Enquiries.Count(e => !e.Handled);
+    var newEnquiries = Me.Enquiries(Db).Count(e => !e.Handled);
+    var isOwner = Me.IsOwner;
+    var market = Me.IsMarketplace;
+    var mySeller = isOwner ? null : await Me.SellerAsync(Db);
+    var isPrivate = mySeller is { IsDealer: false };
+    var pendingReview = market && isOwner ? Db.Cars.Count(c => c.Status == CarStatus.Pending) : 0;
+    var pendingSellers = market && isOwner ? Db.Sellers.Count(x => x.Status == SellerStatus.Pending) : 0;
+    var carsLabel = isPrivate ? "My adverts" : isOwner ? "All cars" : "My cars";
+    var adminLabel = isOwner ? (market ? "Marketplace admin" : "Dealer admin") : isPrivate ? "Seller account" : "Dealer account";
     var userName = User.Identity?.Name ?? "Admin";
     string Active(string c, string? a = null) => controller == c && (a is null || action == a) ? "active" : "";
 }
@@ -39,13 +49,39 @@
         <div class="sheet-grabber d-lg-none" data-sidebar-close aria-hidden="true"></div>
         <a asp-controller="AdminCars" asp-action="Index" class="brand">
             <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>
-            <span>@dealer.Name<small>Dealer admin</small></span>
+            <span>@dealer.Name<small>@adminLabel</small></span>
         </a>
         <nav class="admin-nav">
-            <div class="nav-section">Stock</div>
-            <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" && action is "index" or "edit" ? "active" : "")"><i class="bi bi-car-front"></i>All cars</a>
-            <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i>Add a car</a>
-            <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i>Import / export</a>
+            <div class="nav-section">@(isPrivate ? "Selling" : "Stock")</div>
+            <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" && action is "index" or "edit" ? "active" : "")"><i class="bi bi-car-front"></i>@carsLabel</a>
+            <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i>@(isPrivate ? "Advertise a car" : "Add a car")</a>
+            @if (!isPrivate)
+            {
+                <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i>Import / export</a>
+            }
+            @if (market)
+            {
+                <a asp-controller="AdminSales" asp-action="Index" class="@Active("adminsales")"><i class="bi bi-cash-coin"></i>@(isOwner ? "Sales & commission" : "My sales")</a>
+            }
+
+            @if (market && isOwner)
+            {
+                <div class="nav-section">Marketplace</div>
+                <a asp-controller="AdminReview" asp-action="Index" class="@Active("adminreview")">
+                    <i class="bi bi-patch-check"></i>Adverts to check
+                    @if (pendingReview > 0)
+                    {
+                        <span class="badge rounded-pill bg-primary">@pendingReview</span>
+                    }
+                </a>
+                <a asp-controller="AdminSellers" asp-action="Index" class="@Active("adminsellers")">
+                    <i class="bi bi-shop"></i>Dealers &amp; sellers
+                    @if (pendingSellers > 0)
+                    {
+                        <span class="badge rounded-pill bg-primary">@pendingSellers</span>
+                    }
+                </a>
+            }
 
             <div class="nav-section">Buyers</div>
             <a asp-controller="AdminEnquiries" asp-action="Index" class="@Active("adminenquiries")">
@@ -57,8 +93,18 @@
             </a>
 
             <div class="nav-section">Settings</div>
-            <a asp-controller="AdminBranding" asp-action="Index" class="@Active("adminbranding")"><i class="bi bi-palette"></i>Logo &amp; branding</a>
-            <a asp-controller="AdminUsers" asp-action="Index" class="@Active("adminusers")"><i class="bi bi-people"></i>Staff logins</a>
+            @if (isOwner)
+            {
+                <a asp-controller="AdminBranding" asp-action="Index" class="@Active("adminbranding")"><i class="bi bi-palette"></i>Logo &amp; branding</a>
+            }
+            else
+            {
+                <a asp-controller="AdminProfile" asp-action="Index" class="@Active("adminprofile")"><i class="bi bi-person-vcard"></i>My details</a>
+            }
+            @if (!isPrivate)
+            {
+                <a asp-controller="AdminUsers" asp-action="Index" class="@Active("adminusers")"><i class="bi bi-people"></i>Staff logins</a>
+            }
             <a asp-controller="AdminAccount" asp-action="Password" class="@Active("adminaccount", "password")"><i class="bi bi-key"></i>Change password</a>
 
             <div class="nav-section">Website</div>
@@ -86,6 +132,13 @@
             <div class="topbar-actions d-flex gap-2">@await RenderSectionAsync("Actions", required: false)</div>
         </header>
         <main class="admin-content">
+            @if (mySeller is { Status: SellerStatus.Pending })
+            {
+                <div class="alert alert-warning d-flex gap-2 align-items-start">
+                    <i class="bi bi-hourglass-split mt-1"></i>
+                    <div><strong>Your dealership is waiting for approval.</strong> You can add your cars now - they'll appear on the website as soon as we approve your account.</div>
+                </div>
+            }
             <partial name="_AdminMessages" />
             @RenderBody()
         </main>
@@ -102,7 +155,24 @@
                 <b class="tab-badge">@(newEnquiries > 99 ? "99+" : newEnquiries.ToString())</b>
             }
         </a>
-        <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i><span>Import</span></a>
+        @if (market && isOwner)
+        {
+            <a asp-controller="AdminReview" asp-action="Index" class="@Active("adminreview")">
+                <i class="bi bi-patch-check"></i><span>Check</span>
+                @if (pendingReview > 0)
+                {
+                    <b class="tab-badge">@pendingReview</b>
+                }
+            </a>
+        }
+        else if (market)
+        {
+            <a asp-controller="AdminSales" asp-action="Index" class="@Active("adminsales")"><i class="bi bi-cash-coin"></i><span>Sales</span></a>
+        }
+        else
+        {
+            <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i><span>Import</span></a>
+        }
         <button type="button" data-sidebar-toggle aria-controls="adminSidebar"><i class="bi bi-grid"></i><span>More</span></button>
     </nav>
 

@@ -24,12 +24,21 @@ public class CarsController(AppDbContext db, MotHistoryClient motHistory, ILogge
             .Skip((search.Page - 1) * PageSize)
             .Take(PageSize)
             .Include(c => c.Photos)
+            .Include(c => c.Seller)
             .ToListAsync();
 
         var makes = await CarQuery.Listed(db.Cars.AsNoTracking())
             .Select(c => c.Make)
             .Distinct()
             .OrderBy(m => m)
+            .ToListAsync();
+
+        // Marketplace: dealers with cars listed, for the "Dealer" filter.
+        ViewData["Dealers"] = await db.Sellers.AsNoTracking()
+            .Where(x => x.Type == SellerType.Dealer && x.Status == SellerStatus.Approved &&
+                        x.Cars.Any(c => c.Status == CarStatus.Available || c.Status == CarStatus.Reserved))
+            .OrderBy(x => x.Name)
+            .Select(x => new KeyValuePair<string, string>(x.Slug, x.Name))
             .ToListAsync();
 
         return View(new CarListViewModel
@@ -46,9 +55,13 @@ public class CarsController(AppDbContext db, MotHistoryClient motHistory, ILogge
     [HttpGet("{id:int}/{slug?}")]
     public async Task<IActionResult> Details(int id, string? slug)
     {
+        // Sold cars stay viewable (with a "sold" note) so old links still work.
         var car = await db.Cars.AsNoTracking()
             .Include(c => c.Photos)
-            .FirstOrDefaultAsync(c => c.Id == id && c.Status != CarStatus.Draft);
+            .Include(c => c.Seller)
+            .FirstOrDefaultAsync(c => c.Id == id &&
+                (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved || c.Status == CarStatus.Sold) &&
+                (c.SellerId == null || c.Seller!.Status == SellerStatus.Approved));
 
         if (car is null)
             return NotFound();
@@ -59,6 +72,8 @@ public class CarsController(AppDbContext db, MotHistoryClient motHistory, ILogge
 
         ViewData["Mot"] = await TryGetMotHistoryAsync(car);
         ViewData["Enquiry"] = new EnquiryForm { CarId = car.Id };
+        if (car.SellerId is int sellerId)
+            ViewData["SellerCarCount"] = await CarQuery.Listed(db.Cars).CountAsync(c => c.SellerId == sellerId);
         return View(car);
     }
 

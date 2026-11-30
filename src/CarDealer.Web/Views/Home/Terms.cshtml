@@ -1,0 +1,60 @@
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
+@{
+    ViewData["Title"] = "Terms of use";
+    var dealer = DealerSettings.Value;
+    var market = MarketSettings.Value;
+}
+
+@* A starting point only - have it checked by a solicitor before relying on it. *@
+<section class="page-header">
+    <div class="container">
+        <h1 class="mb-0">Terms of use</h1>
+    </div>
+</section>
+
+<div class="container py-5">
+<div class="content-card content-prose mx-auto" style="max-width:820px">
+    <p>@dealer.Name ("we") runs this website so that buyers can find used cars for sale in @market.Area from local dealers,
+       private sellers and our own stock. By using the site, or by creating a seller account, you agree to these terms.</p>
+
+    <h2 class="h5 mt-4">For buyers</h2>
+    <ul>
+        <li>Unless an advert says it is sold by @dealer.Name, the car is sold by the dealer or private seller named on the advert,
+            and your contract is with them - not with us.</li>
+        <li>Adverts are written by sellers. We check private adverts before they go live, but we can't guarantee every detail.
+            Always view the car, check the V5C logbook and MOT history, and test drive it before you pay.</li>
+        <li>Buying from a private seller gives you fewer legal rights than buying from a dealer.</li>
+        <li>Never pay a deposit or send money for a car you haven't seen. We will never ask you to pay a seller through us.</li>
+    </ul>
+
+    <h2 class="h5 mt-4">For sellers</h2>
+    <ul>
+        <li>You must own the car, or be authorised to sell it, and it must be legal to sell in the UK.</li>
+        <li>Your advert must be accurate - including the price, mileage, condition and any outstanding finance - and your photos
+            must be of the actual car.</li>
+        <li>Dealers must make clear they are trading. Private sellers must not be selling cars as a business.</li>
+        <li>Mark your car as sold, with the price it sold for, as soon as it sells.@(market.DealerCommissionPercent > 0 || market.PrivateCommissionPercent > 0
+            ? " Where a commission applies, we will invoice you for it based on the sale price you give us."
+            : "")</li>
+        <li>We may edit, decline or remove any advert, and suspend any account, that breaks these terms or that we think could mislead buyers.</li>
+    </ul>
+    @if (!string.IsNullOrWhiteSpace(market.PrivateFeeText))
+    {
+        <p><strong>Fees for private sellers:</strong> @market.PrivateFeeText</p>
+    }
+
+    <h2 class="h5 mt-4">Our responsibility</h2>
+    <p>We provide the website so buyers and sellers can find each other. We are not responsible for cars sold by other sellers,
+       or for what buyers and sellers agree between themselves. Nothing in these terms limits any rights you have by law.</p>
+
+    <h2 class="h5 mt-4">Contact</h2>
+    <p>Questions or concerns about an advert? <a asp-controller="Contact" asp-action="Index">Contact us</a>
+       @if (!string.IsNullOrWhiteSpace(dealer.Email))
+       {
+           <span>or email <a href="mailto:@dealer.Email">@dealer.Email</a></span>
+       }.</p>
+
+    <p class="small text-muted-2 mt-4 mb-0">These terms are governed by the law of England and Wales.</p>
+</div>
+</div>

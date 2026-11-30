@@ -3,6 +3,7 @@
 <form method="post" asp-controller="Contact" asp-action="Index" novalidate>
     <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
     <input type="hidden" asp-for="CarId" />
+    <input type="hidden" asp-for="SellerId" />
 
     @* Honeypot: hidden from people, bots fill it in. *@
     <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">

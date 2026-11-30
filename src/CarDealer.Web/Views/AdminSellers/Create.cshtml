@@ -1,0 +1,69 @@
+@model SellerSignupForm
+@{
+    ViewData["Title"] = "Add a dealer or seller";
+}
+
+@section Actions {
+    <a asp-action="Index" class="btn btn-light appbar-back"><i class="bi bi-arrow-left me-1"></i>Back</a>
+}
+
+<div class="a-card" style="max-width:760px">
+    <div class="a-card-header">
+        <h2><i class="bi bi-shop text-primary me-2"></i>New seller</h2>
+        <span class="small text-muted-2">They're approved straight away and can log in with this email and password</span>
+    </div>
+    <div class="a-card-body">
+        <form method="post" asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+            <input type="hidden" asp-for="AcceptTerms" />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="Type" class="form-label">Type</label>
+                    <select asp-for="Type" asp-items="Html.GetEnumSelectList<SellerType>()" class="form-select"></select>
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Name" class="form-label">Dealership or seller name</label>
+                    <input asp-for="Name" class="form-control" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label">Login and enquiries email</label>
+                    <input asp-for="Email" class="form-control" type="email" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Phone" class="form-label"></label>
+                    <input asp-for="Phone" class="form-control" type="tel" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Address" class="form-label"></label>
+                    <input asp-for="Address" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Postcode" class="form-label"></label>
+                    <input asp-for="Postcode" class="form-control text-uppercase" />
+                    <span asp-validation-for="Postcode" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Website" class="form-label">Website (optional)</label>
+                    <input asp-for="Website" class="form-control" type="url" placeholder="https://" />
+                    <span asp-validation-for="Website" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label">Temporary password</label>
+                    <input asp-for="Password" class="form-control" type="text" autocomplete="off" minlength="12" />
+                    <div class="form-text">At least 12 characters. Ask them to change it after logging in.</div>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Add seller</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

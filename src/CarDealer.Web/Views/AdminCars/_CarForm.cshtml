@@ -1,8 +1,56 @@
 @model Car
+@{
+    var isOwner = ViewData["IsOwner"] is true;
+    var isMarket = ViewData["IsMarketplace"] is true;
+    var needsReview = ViewData["NeedsReview"] is true;
+    var sellers = ViewData["Sellers"] as List<Seller>;
+
+    // Status choices depend on who is editing.
+    var statuses = new List<(CarStatus Value, string Label)>();
+    if (needsReview)
+    {
+        // Private sellers: "live" means "send for checking" (or keep live / reserved if already approved).
+        if (Model.Status is CarStatus.Available or CarStatus.Reserved)
+        {
+            statuses.Add((CarStatus.Available, "For sale"));
+            statuses.Add((CarStatus.Reserved, "Reserved"));
+        }
+        else
+        {
+            statuses.Add((CarStatus.Pending, "Ready - send for checking"));
+        }
+        statuses.Add((CarStatus.Sold, "Sold"));
+        statuses.Add((CarStatus.Draft, "Not ready yet (hidden)"));
+    }
+    else
+    {
+        foreach (var st in Enum.GetValues<CarStatus>())
+        {
+            if (st is CarStatus.Pending or CarStatus.Rejected && !(isOwner && isMarket) && Model.Status != st) { continue; }
+            statuses.Add((st, st.DisplayName()));
+        }
+    }
+    var selectedStatus = statuses.Any(x => x.Value == Model.Status) ? Model.Status : statuses[0].Value;
+}
 
 <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
 
 <div class="row g-3">
+    @if (isOwner && isMarket && sellers is not null)
+    {
+        <div class="col-12 col-md-6">
+            <label for="listedBy" class="form-label">Listed by</label>
+            <select id="listedBy" name="listedBy" class="form-select">
+                <option value="">Our own stock</option>
+                @foreach (var x in sellers)
+                {
+                    <option value="@x.Id" selected="@(Model.SellerId == x.Id)">@(x.Name + (x.IsDealer ? "" : " (private seller)"))</option>
+                }
+            </select>
+            <div class="form-text">Enquiries go to this seller.</div>
+        </div>
+        <div class="col-md-6 d-none d-md-block"></div>
+    }
     <div class="col-12 col-md-6">
         <label asp-for="Registration" class="form-label">Registration</label>
         <div class="input-group">
@@ -84,19 +132,36 @@
         <span asp-validation-for="PreviousOwners" class="text-danger small"></span>
     </div>
     <div class="col-6 col-md-3">
-        <label asp-for="Status" class="form-label"></label>
-        <select asp-for="Status" asp-items="Html.GetEnumSelectList<CarStatus>()" class="form-select"></select>
-        <div class="form-text">Draft = hidden from the website.</div>
+        <label for="Status" class="form-label">Status</label>
+        <select id="Status" name="Status" class="form-select" data-status-select>
+            @foreach (var x in statuses)
+            {
+                <option value="@x.Value" selected="@(x.Value == selectedStatus)">@x.Label</option>
+            }
+        </select>
+        <div class="form-text">@(needsReview ? "We check every advert before it goes live." : "Draft = hidden from the website.")</div>
     </div>
+    @if (isMarket)
+    {
+        <div class="col-6 col-md-3" data-sold-price @(selectedStatus == CarStatus.Sold ? "" : "hidden")>
+            <label for="soldPrice" class="form-label">Sold for (£)</label>
+            <input id="soldPrice" name="soldPrice" type="number" min="1" step="1" inputmode="numeric" class="form-control"
+                   value="@((Model.SoldPrice ?? Model.Price).ToString("0"))" />
+            <div class="form-text">The price it actually sold for.</div>
+        </div>
+    }
     <div class="col-6 col-md-3 d-flex flex-column justify-content-center gap-2">
         <div class="form-check">
             <input asp-for="UlezCompliant" class="form-check-input" />
             <label asp-for="UlezCompliant" class="form-check-label">ULEZ compliant</label>
         </div>
-        <div class="form-check">
-            <input asp-for="Featured" class="form-check-input" />
-            <label asp-for="Featured" class="form-check-label">Featured (shown first)</label>
-        </div>
+        @if (isOwner)
+        {
+            <div class="form-check">
+                <input asp-for="Featured" class="form-check-input" />
+                <label asp-for="Featured" class="form-check-label">Featured (shown first)</label>
+            </div>
+        }
     </div>
 
     <div class="col-12">
@@ -108,6 +173,14 @@
 </div>
 
 <script>
+    // Show "Sold for" only when the status is Sold.
+    (function () {
+        const select = document.querySelector('[data-status-select]');
+        const sold = document.querySelector('[data-sold-price]');
+        if (!select || !sold) return;
+        select.addEventListener('change', () => { sold.hidden = select.value !== 'Sold'; });
+    })();
+
     // Number plate lookup: fills in empty fields from DVLA / DVSA (doesn't overwrite what you've typed).
     (function () {
         const button = document.getElementById('lookupButton');

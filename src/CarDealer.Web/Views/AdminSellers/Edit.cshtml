@@ -1,0 +1,154 @@
+@model Seller
+@{
+    ViewData["Title"] = Model.Name;
+    var logins = ViewData["Logins"] as List<AdminUser> ?? new List<AdminUser>();
+    var liveCars = ViewData["LiveCars"] as int? ?? 0;
+    var allCars = ViewData["AllCars"] as int? ?? 0;
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+}
+
+@section Actions {
+    <a asp-action="Index" class="btn btn-light appbar-back"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    @if (Model.IsDealer && Model.Status == SellerStatus.Approved)
+    {
+        <a asp-controller="Dealers" asp-action="Details" asp-route-slug="@Model.Slug" target="_blank" rel="noopener" class="btn btn-light"><i class="bi bi-box-arrow-up-right me-1"></i>Dealer page</a>
+    }
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="a-card">
+            <div class="a-card-header">
+                <h2><i class="bi bi-person-vcard text-primary me-2"></i>Details</h2>
+            </div>
+            <div class="a-card-body">
+                <form method="post" asp-action="Edit" asp-route-id="@Model.Id" enctype="multipart/form-data">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="Type" class="form-label"></label>
+                            <select asp-for="Type" asp-items="Html.GetEnumSelectList<SellerType>()" class="form-select"></select>
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label">Email for enquiries</label>
+                            <input asp-for="Email" class="form-control" type="email" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Phone" class="form-label"></label>
+                            <input asp-for="Phone" class="form-control" type="tel" />
+                            <div class="form-check mt-1">
+                                <input asp-for="ShowPhone" class="form-check-input" />
+                                <label asp-for="ShowPhone" class="form-check-label small">Show on adverts</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="WhatsApp" class="form-label">WhatsApp number</label>
+                            <input asp-for="WhatsApp" class="form-control" type="tel" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Website" class="form-label"></label>
+                            <input asp-for="Website" class="form-control" type="url" placeholder="https://" />
+                            <span asp-validation-for="Website" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="Address" class="form-label"></label>
+                            <input asp-for="Address" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Postcode" class="form-label"></label>
+                            <input asp-for="Postcode" class="form-control text-uppercase" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="OpeningHours" class="form-label"></label>
+                            <input asp-for="OpeningHours" class="form-control" placeholder="Mon-Fri 9am-6pm | Sat 9am-5pm | Sun closed" />
+                            <div class="form-text">Separate lines with |</div>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="About" class="form-label"></label>
+                            <textarea asp-for="About" class="form-control" rows="4"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="logo" class="form-label">Logo</label>
+                            <div class="d-flex align-items-center gap-3">
+                                <partial name="_SellerMark" model="Model" view-data='new ViewDataDictionary(ViewData) { ["Size"] = "" }' />
+                                <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="CommissionPercent" class="form-label">Commission when a car sells (%)</label>
+                            <input asp-for="CommissionPercent" class="form-control" type="number" step="0.1" min="0" max="100" />
+                            <div class="form-text">0 = no commission. Applies to sales recorded from now on.</div>
+                            <span asp-validation-for="CommissionPercent" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="a-card mb-4">
+            <div class="a-card-header"><h2><i class="bi bi-shield-check text-primary me-2"></i>Status</h2></div>
+            <div class="a-card-body">
+                <p class="mb-3">
+                    <span class="badge @(Model.Status switch { SellerStatus.Approved => "text-bg-success", SellerStatus.Pending => "text-bg-warning", _ => "text-bg-secondary" })">@Model.Status.DisplayName()</span>
+                    <span class="small text-muted-2 ms-1">Joined @Model.CreatedAt.ToLocalTime().ToString("d MMM yyyy", uk)</span>
+                </p>
+                <p class="small mb-3">
+                    <a asp-controller="AdminCars" asp-action="Index" asp-route-seller="@Model.Id">@liveCars live</a> of @allCars @(allCars == 1 ? "car" : "cars")
+                </p>
+                <div class="d-grid gap-2">
+                    @if (Model.Status != SellerStatus.Approved)
+                    {
+                        <form method="post" asp-action="Approve" asp-route-id="@Model.Id" class="d-grid">
+                            <button type="submit" class="btn btn-success"><i class="bi bi-check-lg me-1"></i>@(Model.Status == SellerStatus.Pending ? "Approve" : "Reinstate")</button>
+                        </form>
+                    }
+                    @if (Model.Status != SellerStatus.Suspended)
+                    {
+                        <form method="post" asp-action="Suspend" asp-route-id="@Model.Id" class="d-grid"
+                              onsubmit="return confirm('Suspend this seller? Their cars will be hidden and they will be signed out.')">
+                            <button type="submit" class="btn btn-light text-danger"><i class="bi bi-pause-circle me-1"></i>Suspend</button>
+                        </form>
+                    }
+                    @if (allCars == 0)
+                    {
+                        <form method="post" asp-action="Delete" asp-route-id="@Model.Id" class="d-grid"
+                              onsubmit="return confirm('Delete this seller and their logins? This cannot be undone.')">
+                            <button type="submit" class="btn btn-light text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="a-card">
+            <div class="a-card-header"><h2><i class="bi bi-people text-primary me-2"></i>Logins</h2></div>
+            <div class="a-card-body">
+                @if (logins.Count == 0)
+                {
+                    <p class="small text-muted-2 mb-0">No logins.</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled small mb-0 d-grid gap-2">
+                        @foreach (var u in logins)
+                        {
+                            <li class="text-break"><i class="bi bi-person me-1"></i>@u.Email
+                                <span class="text-muted-2">&middot; @(u.LastLoginAt?.ToLocalTime().ToString("d MMM", uk) ?? "never logged in")</span></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

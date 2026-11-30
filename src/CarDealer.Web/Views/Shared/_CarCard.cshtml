@@ -40,6 +40,19 @@
             <span><i class="bi bi-gear-wide-connected"></i>@Model.Transmission.DisplayName()</span>
             <span><i class="bi bi-calendar3"></i>@Model.Year</span>
         </div>
+        @if (Model.Seller is Seller seller)
+        {
+            <div class="vcard-seller">
+                @if (seller.IsDealer)
+                {
+                    <i class="bi bi-shop"></i><span class="text-truncate">@seller.Name</span>
+                }
+                else
+                {
+                    <i class="bi bi-person"></i><span>@("Private seller" + (seller.PostcodeArea is null ? "" : " · " + seller.PostcodeArea))</span>
+                }
+            </div>
+        }
         <div class="vcard-foot">
             <div class="vcard-price">@Model.PriceText</div>
             <a href="@url" class="btn btn-sm btn-outline-primary">View details</a>

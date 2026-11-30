@@ -7,6 +7,9 @@
     int[] prices = [3000, 5000, 7500, 10000, 12500, 15000, 20000, 25000, 30000, 40000];
     int[] mileages = [10000, 20000, 30000, 40000, 50000, 60000, 80000, 100000];
     var thisYear = DateTime.UtcNow.Year;
+    var dealers = ViewData["Dealers"] as List<KeyValuePair<string, string>> ?? new List<KeyValuePair<string, string>>();
+    var hasPrivate = Model.Cars.Any(c => c.Seller is { IsDealer: false }) || s.SellerType is not null;
+    var dealerName = dealers.FirstOrDefault(d => d.Key == s.Dealer).Value;
 
     // Chips for the filters in use, each with a link that removes just that filter.
     var chips = new List<(string Label, string Key)>();
@@ -17,6 +20,8 @@
     if (s.MinYear is int my) chips.Add(($"{my} or newer", nameof(s.MinYear)));
     if (s.FuelType is FuelType ft) chips.Add((ft.DisplayName(), nameof(s.FuelType)));
     if (s.Transmission is Transmission tr) chips.Add((tr.DisplayName(), nameof(s.Transmission)));
+    if (s.SellerType is SellerType st) chips.Add((st == SellerType.Dealer ? "Dealers only" : "Private sellers", nameof(s.SellerType)));
+    if (!string.IsNullOrWhiteSpace(s.Dealer)) chips.Add((dealerName ?? s.Dealer, nameof(s.Dealer)));
 
     Dictionary<string, string> Without(string key)
     {
@@ -113,6 +118,30 @@
                                 }
                             </select>
                         </div>
+                        @if (dealers.Count > 0 || hasPrivate)
+                        {
+                            <div>
+                                <label class="form-label" for="SellerType">Sold by</label>
+                                <select class="form-select" id="SellerType" name="SellerType">
+                                    <option value="">Dealers and private sellers</option>
+                                    <option value="Dealer" selected="@(s.SellerType == SellerType.Dealer)">Dealers only</option>
+                                    <option value="Private" selected="@(s.SellerType == SellerType.Private)">Private sellers only</option>
+                                </select>
+                            </div>
+                        }
+                        @if (dealers.Count > 1)
+                        {
+                            <div>
+                                <label class="form-label" for="Dealer">Dealer</label>
+                                <select class="form-select" id="Dealer" name="Dealer">
+                                    <option value="">Any dealer</option>
+                                    @foreach (var d in dealers)
+                                    {
+                                        <option value="@d.Key" selected="@(d.Key == s.Dealer)">@d.Value</option>
+                                    }
+                                </select>
+                            </div>
+                        }
                         <input type="hidden" name="Sort" value="@s.Sort" />
                         <div class="d-grid gap-2">
                             <button type="submit" class="btn btn-primary" data-no-loading="1"><i class="bi bi-funnel me-2"></i>Show cars</button>

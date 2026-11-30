@@ -66,6 +66,23 @@ public class Car
 
     public List<CarPhoto> Photos { get; set; } = [];
 
+    // ---- Marketplace ----
+
+    /// <summary>Who's selling it. Empty = the site owner (and always empty on single-dealer sites).</summary>
+    public int? SellerId { get; set; }
+    public Seller? Seller { get; set; }
+
+    /// <summary>The owner's note when an advert needs changes.</summary>
+    [StringLength(500)]
+    public string? ReviewNote { get; set; }
+
+    public DateTime? SoldAt { get; set; }
+    public decimal? SoldPrice { get; set; }
+
+    /// <summary>Commission owed on the sale, worked out when it's marked sold.</summary>
+    public decimal? CommissionAmount { get; set; }
+    public DateTime? CommissionPaidAt { get; set; }
+
     // ---- Display helpers (not stored in the database) ----
 
     public string Title => string.Join(' ', new[] { Year.ToString(), Make, Model, Variant }

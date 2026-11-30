@@ -1,0 +1,10 @@
+@model Seller
+@* Dealer logo, or a two-letter monogram when there isn't one. *@
+@if (Model.LogoUrl is string logo)
+{
+    <img src="@logo" alt="@Model.Name logo" class="seller-logo @ViewData["Size"]" loading="lazy" />
+}
+else
+{
+    <span class="seller-mono @ViewData["Size"]" aria-hidden="true">@string.Concat(Model.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])))</span>
+}

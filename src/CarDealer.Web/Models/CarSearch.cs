@@ -12,6 +12,12 @@ public class CarSearch
     public FuelType? FuelType { get; set; }
     public Transmission? Transmission { get; set; }
 
+    /// <summary>Marketplace: a dealer's page address (slug), e.g. "smith-motors".</summary>
+    public string? Dealer { get; set; }
+
+    /// <summary>Marketplace: only cars from dealers ("trade") or private sellers.</summary>
+    public SellerType? SellerType { get; set; }
+
     /// <summary>newest (default), price-asc, price-desc, mileage, year</summary>
     public string? Sort { get; set; }
 
@@ -42,6 +48,8 @@ public class CarListViewModel
             [nameof(s.MinYear)] = s.MinYear?.ToString(),
             [nameof(s.FuelType)] = s.FuelType?.ToString(),
             [nameof(s.Transmission)] = s.Transmission?.ToString(),
+            [nameof(s.Dealer)] = s.Dealer,
+            [nameof(s.SellerType)] = s.SellerType?.ToString(),
             [nameof(s.Sort)] = s.Sort,
             [nameof(s.Page)] = page.ToString(),
         };
