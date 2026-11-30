@@ -1,0 +1,39 @@
+@model SellerSignupForm
+@inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
+@{
+    var market = MarketSettings.Value;
+    ViewData["Title"] = "List your dealership";
+    ViewData["Description"] = $"Car dealers in {market.Area}: list your stock and reach local buyers.";
+}
+
+<section class="page-header">
+    <div class="container">
+        <h1 class="mb-1">List your dealership</h1>
+        <p class="text-muted-2 mb-0">Put your stock in front of buyers in @market.Area.</p>
+    </div>
+</section>
+
+<div class="container py-4 py-lg-5">
+    <div class="row g-4 g-lg-5">
+        <div class="col-lg-5">
+            <h2 class="h4 mb-4">What you get</h2>
+            <ul class="list-unstyled d-grid gap-3 mb-4">
+                <li class="d-flex gap-3"><i class="bi bi-shop fs-4 text-primary"></i><div><strong>Your own dealer page</strong><br /><span class="text-muted-2">Logo, opening hours, directions and all your cars.</span></div></li>
+                <li class="d-flex gap-3"><i class="bi bi-lightning-charge fs-4 text-primary"></i><div><strong>Fast listing</strong><br /><span class="text-muted-2">Add cars by number plate, or upload your whole stock by CSV.</span></div></li>
+                <li class="d-flex gap-3"><i class="bi bi-chat-left-text fs-4 text-primary"></i><div><strong>Enquiries to your inbox</strong><br /><span class="text-muted-2">Buyers contact you directly. No middle man.</span></div></li>
+                <li class="d-flex gap-3"><i class="bi bi-people fs-4 text-primary"></i><div><strong>Logins for your team</strong><br /><span class="text-muted-2">Add staff so everyone can update stock.</span></div></li>
+            </ul>
+            <p class="small text-muted-2 mb-0">We review every application, usually within one working day. You can add your cars while you wait.</p>
+        </div>
+        <div class="col-lg-7">
+            <div class="detail-card mb-0">
+                <h2 class="h5 mb-3">Apply to join</h2>
+                <partial name="_SignupForm" model="Model" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

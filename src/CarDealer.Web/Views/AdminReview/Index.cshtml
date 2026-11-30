@@ -1,0 +1,73 @@
+@model List<Car>
+@{
+    ViewData["Title"] = "Adverts to check";
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+}
+
+@if (Model.Count == 0)
+{
+    <div class="a-card">
+        <div class="a-card-body text-center py-5">
+            <i class="bi bi-patch-check fs-1 text-success"></i>
+            <p class="mt-2 mb-0">All done - nothing waiting to be checked.</p>
+        </div>
+    </div>
+}
+else
+{
+    <p class="text-muted-2 small mb-3">Private sellers' adverts go live once you approve them. Oldest first.</p>
+    <div class="row g-4">
+        @foreach (var car in Model)
+        {
+            var photos = car.Photos.OrderBy(p => p.SortOrder).ToList();
+            <div class="col-md-6 col-xl-4">
+                <div class="review-card h-100 d-flex flex-column">
+                    <img src="@(photos.FirstOrDefault()?.Url ?? "/images/no-photo.svg")" alt="" loading="lazy" />
+                    <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
+                        <div class="d-flex justify-content-between gap-2">
+                            <a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@car.Id" class="fw-bold text-ink">@car.Title</a>
+                            <span class="fw-bold text-ink text-nowrap">@car.PriceText</span>
+                        </div>
+                        <div class="small text-muted-2">
+                            @car.MileageText &middot; @photos.Count @(photos.Count == 1 ? "photo" : "photos")
+                            @if (car.Registration is not null)
+                            {
+                                <span class="badge text-bg-warning ms-1 font-monospace">@car.Registration</span>
+                            }
+                        </div>
+                        <div class="small">
+                            <i class="bi bi-person me-1"></i>@(car.Seller?.Name ?? "Our stock")
+                            @if (car.Seller is not null)
+                            {
+                                <span class="text-muted-2">&middot; @(car.Seller.Email + (car.Seller.Phone is null ? "" : " · " + car.Seller.Phone))</span>
+                            }
+                        </div>
+                        <div class="small text-muted-2">Sent @car.UpdatedAt.ToLocalTime().ToString("d MMM, HH:mm", uk)</div>
+                        @if (photos.Count == 0)
+                        {
+                            <div class="small text-danger"><i class="bi bi-exclamation-circle me-1"></i>No photos yet</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(car.Description))
+                        {
+                            <p class="small mb-0 text-muted-2" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">@car.Description</p>
+                        }
+                        <div class="mt-auto pt-2 d-grid gap-2">
+                            <form method="post" asp-action="Approve" asp-route-id="@car.Id" class="d-grid">
+                                <button type="submit" class="btn btn-success"><i class="bi bi-check-lg me-1"></i>Approve &amp; put live</button>
+                            </form>
+                            <button class="btn btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#reject-@car.Id" aria-expanded="false" aria-controls="reject-@car.Id">
+                                <i class="bi bi-arrow-return-left me-1"></i>Ask for changes
+                            </button>
+                            <form method="post" asp-action="Reject" asp-route-id="@car.Id" class="collapse" id="reject-@car.Id">
+                                <label for="note-@car.Id" class="form-label small fw-semibold">What needs changing? (emailed to the seller)</label>
+                                <textarea id="note-@car.Id" name="note" class="form-control mb-2" rows="3" maxlength="500" required
+                                          placeholder="e.g. Please add photos of the interior and the mileage."></textarea>
+                                <button type="submit" class="btn btn-danger w-100">Send back to seller</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

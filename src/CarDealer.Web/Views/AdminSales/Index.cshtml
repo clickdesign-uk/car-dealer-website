@@ -1,0 +1,144 @@
+@model CarDealer.Web.Controllers.AdminSalesController.SalesViewModel
+@{
+    var isOwner = ViewData["IsOwner"] is true;
+    ViewData["Title"] = isOwner ? "Sales & commission" : "My sales";
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    var month = Model.Month.ToString("yyyy-MM");
+    var prev = Model.Month.AddMonths(-1).ToString("yyyy-MM");
+    var next = Model.Month.AddMonths(1);
+    var canNext = next <= DateTime.UtcNow;
+    string Money(decimal v) => v.ToString("C0", uk);
+    string Money2(decimal v) => v.ToString("C2", uk);
+}
+
+@section Actions {
+    <a asp-action="Export" asp-route-month="@month" class="btn btn-light" data-no-loading="1"><i class="bi bi-download me-1"></i>CSV</a>
+}
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <a asp-action="Index" asp-route-month="@prev" class="btn btn-light btn-icon" aria-label="Previous month"><i class="bi bi-chevron-left"></i></a>
+    <form method="get" asp-action="Index" class="m-0">
+        <input type="month" name="month" value="@month" class="form-control" onchange="this.form.submit()" aria-label="Month" />
+    </form>
+    @if (canNext)
+    {
+        <a asp-action="Index" asp-route-month="@next.ToString("yyyy-MM")" class="btn btn-light btn-icon" aria-label="Next month"><i class="bi bi-chevron-right"></i></a>
+    }
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="stat-tile"><span class="small text-muted-2">Cars sold</span><strong>@Model.Sales.Count</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-tile"><span class="small text-muted-2">Sales value</span><strong>@Money(Model.TotalSales)</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-tile"><span class="small text-muted-2">Commission</span><strong>@Money2(Model.TotalCommission)</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="stat-tile"><span class="small text-muted-2">@(isOwner ? "Still to collect" : "To pay")</span><strong class="@(Model.TotalUnpaid > 0 ? "text-danger" : "")">@Money2(Model.TotalUnpaid)</strong></div></div>
+</div>
+
+@if (isOwner && Model.Totals.Count > 0)
+{
+    <div class="a-card mb-4">
+        <div class="a-card-header">
+            <h2><i class="bi bi-receipt text-primary me-2"></i>By seller - @Model.Month.ToString("MMMM yyyy", uk)</h2>
+            <span class="small text-muted-2">Invoice each seller for their unpaid commission, then mark it paid</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table a-table stack-sm">
+                <thead><tr><th>Seller</th><th>Sold</th><th>Sales</th><th>Commission</th><th>Unpaid</th><th class="text-end"></th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Totals)
+                    {
+                        <tr>
+                            <td class="cell-main fw-semibold text-ink">@t.SellerName</td>
+                            <td data-label="Sold">@t.Count</td>
+                            <td data-label="Sales">@Money(t.Sales)</td>
+                            <td data-label="Commission">@Money2(t.Commission)</td>
+                            <td data-label="Unpaid" class="@(t.Unpaid > 0 ? "text-danger fw-semibold" : "text-success")">@(t.Unpaid > 0 ? Money2(t.Unpaid) : (t.Commission > 0 ? "Paid" : "-"))</td>
+                            <td class="cell-actions">
+                                @if (t.Unpaid > 0 && t.SellerId is not null)
+                                {
+                                    <form method="post" asp-action="MarkPaid" class="m-0 text-end">
+                                        <input type="hidden" name="sellerId" value="@t.SellerId" />
+                                        <input type="hidden" name="month" value="@month" />
+                                        <button type="submit" class="btn btn-sm btn-success" data-no-loading="1"><i class="bi bi-check2-all me-1"></i>Mark all paid</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<div class="a-card">
+    <div class="a-card-header">
+        <h2>@Model.Sales.Count @(Model.Sales.Count == 1 ? "sale" : "sales")</h2>
+        <span class="small text-muted-2">Mark a car as sold (with the price) and it appears here</span>
+    </div>
+    @if (Model.Sales.Count == 0)
+    {
+        <div class="a-card-body text-center py-5">
+            <i class="bi bi-cash-coin fs-1 text-muted-2"></i>
+            <p class="mt-2 mb-0">No sales recorded in @Model.Month.ToString("MMMM yyyy", uk).</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table a-table stack-sm">
+                <thead>
+                    <tr>
+                        <th>Car</th>
+                        @if (isOwner)
+                        {
+                            <th>Seller</th>
+                        }
+                        <th>Sold</th><th>Price</th><th>Commission</th><th class="text-end">Paid</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Sales)
+                    {
+                        <tr>
+                            <td class="cell-main">
+                                <a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@c.Id" class="fw-semibold text-ink">@c.Title</a>
+                                @if (c.Registration is not null)
+                                {
+                                    <span class="badge text-bg-warning ms-1 font-monospace">@c.Registration</span>
+                                }
+                            </td>
+                            @if (isOwner)
+                            {
+                                <td data-label="Seller" class="small">@(c.Seller?.Name ?? "Own stock")</td>
+                            }
+                            <td data-label="Sold" class="small">@c.SoldAt?.ToLocalTime().ToString("d MMM", uk)</td>
+                            <td data-label="Price">@Money(c.SoldPrice ?? c.Price)</td>
+                            <td data-label="Commission">@(c.CommissionAmount is decimal ca ? Money2(ca) : "-")</td>
+                            <td class="cell-actions text-end">
+                                @if (c.CommissionAmount is > 0)
+                                {
+                                    if (isOwner)
+                                    {
+                                        <form method="post" asp-action="MarkPaid" class="m-0 d-inline">
+                                            <input type="hidden" name="carId" value="@c.Id" />
+                                            <input type="hidden" name="month" value="@month" />
+                                            <input type="hidden" name="paid" value="@(c.CommissionPaidAt is null ? "true" : "false")" />
+                                            <button type="submit" class="btn btn-sm @(c.CommissionPaidAt is null ? "btn-light" : "btn-outline-success")" data-no-loading="1"
+                                                    title="@(c.CommissionPaidAt is null ? "Mark as paid" : "Mark as not paid")">
+                                                @(c.CommissionPaidAt is DateTime paidAt ? "Paid " + paidAt.ToLocalTime().ToString("d MMM", uk) : "Mark paid")
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge @(c.CommissionPaidAt is null ? "text-bg-warning" : "text-bg-success")">@(c.CommissionPaidAt is null ? "Due" : "Paid")</span>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

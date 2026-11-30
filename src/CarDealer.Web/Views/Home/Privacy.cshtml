@@ -1,5 +1,7 @@
 ﻿@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
 @{
+    var isMarket = MarketSettings.Value.Enabled;
     ViewData["Title"] = "Privacy notice";
     var dealer = DealerSettings.Value;
 }
@@ -28,6 +30,16 @@
 
     <h2 class="h5 mt-4">Who we share it with</h2>
     <p>We don't sell your information. It is stored by our website hosting and email providers, who process it only on our behalf.</p>
+    @if (isMarket)
+    {
+        <h2 class="h5 mt-4">Buying from or selling to other people on this site</h2>
+        <p>Cars on this website are advertised by independent dealers and private sellers. When you send an enquiry about a car
+           or a dealer, we pass your name, contact details and message to that seller so they can reply to you. The seller is then
+           responsible for how they use your details.</p>
+        <p>If you advertise a car, we show your name or dealership name, the area of your postcode (for example BL3) and, if you
+           choose, your phone number. Private sellers' full addresses are never shown. We keep your account details while your
+           account is open, and records of sales for as long as we need them for our accounts.</p>
+    }
 
     <h2 class="h5 mt-4">Cookies</h2>
     <p>This site only uses cookies that are needed for it to work: a security cookie on forms, and a login cookie for dealer staff.

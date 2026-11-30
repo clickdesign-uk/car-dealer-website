@@ -41,6 +41,11 @@ public class ContactController(
     {
         Car? car = form.CarId is int id ? await FindListedCarAsync(id) : null;
 
+        // Who gets it: the car's seller, a dealer messaged from their page, or the site owner.
+        var seller = car?.Seller;
+        if (seller is null && car is null && form.SellerId is int sid)
+            seller = await db.Sellers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid && s.Status == SellerStatus.Approved, ct);
+
         // Bots fill in the hidden field: pretend it worked and store nothing.
         if (!string.IsNullOrEmpty(form.Website))
             return RedirectToAction(nameof(Thanks));
@@ -55,6 +60,7 @@ public class ContactController(
         {
             CarId = car?.Id,
             CarTitle = car?.Title,
+            SellerId = seller?.Id,
             Name = form.Name.Trim(),
             Email = form.Email.Trim(),
             Phone = string.IsNullOrWhiteSpace(form.Phone) ? null : form.Phone.Trim(),
@@ -63,7 +69,7 @@ public class ContactController(
         db.Enquiries.Add(enquiry);
         await db.SaveChangesAsync(ct);
 
-        var to = dealer.Value.Email;
+        var to = seller?.Email ?? dealer.Value.Email;
         if (!string.IsNullOrWhiteSpace(to))
         {
             var subject = car is null ? $"New enquiry from {enquiry.Name}" : $"Enquiry: {car.Title}";
@@ -79,13 +85,15 @@ public class ContactController(
     public IActionResult Thanks() => View();
 
     private Task<Car?> FindListedCarAsync(int id) =>
-        db.Cars.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id && c.Status != CarStatus.Draft);
+        db.Cars.AsNoTracking().Include(c => c.Seller).FirstOrDefaultAsync(c => c.Id == id &&
+            (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved || c.Status == CarStatus.Sold) &&
+            (c.SellerId == null || c.Seller!.Status == SellerStatus.Approved));
 
     private string BuildEmail(Enquiry e, Car? car)
     {
         var baseUrl = siteUrl.Base(Request);
         var sb = new StringBuilder();
-        sb.AppendLine("You have a new enquiry from your website.").AppendLine();
+        sb.AppendLine($"You have a new enquiry from {dealer.Value.Name}.").AppendLine();
         if (car is not null)
         {
             sb.AppendLine($"Car:   {car.Title} - {car.PriceText}");

@@ -7,11 +7,32 @@
 
 @section Actions {
     <a asp-action="Index" class="btn btn-light appbar-back" aria-label="Back to cars"><i class="bi bi-arrow-left me-1"></i>Back</a>
-    @if (Model.Status != CarStatus.Draft)
+    @if (Model.Status is CarStatus.Available or CarStatus.Reserved or CarStatus.Sold)
     {
         <a asp-controller="Cars" asp-action="Details" asp-route-id="@Model.Id" asp-route-slug="@Model.Slug"
            target="_blank" rel="noopener" class="btn btn-light" aria-label="View on website"><i class="bi bi-box-arrow-up-right me-1"></i>View on website</a>
     }
+}
+
+@if (Model.Status == CarStatus.Rejected && !string.IsNullOrWhiteSpace(Model.ReviewNote))
+{
+    <div class="alert alert-danger d-flex gap-2">
+        <i class="bi bi-exclamation-octagon mt-1"></i>
+        <div><strong>This advert needs changes before it can go live:</strong><br /><span style="white-space:pre-line">@Model.ReviewNote</span><br />
+            <span class="small">Make the changes below, set the status to "Ready - send for checking" and save.</span></div>
+    </div>
+}
+else if (Model.Status == CarStatus.Pending)
+{
+    <div class="alert alert-warning d-flex gap-2">
+        <i class="bi bi-hourglass-split mt-1"></i>
+        <div><strong>Waiting for approval.</strong> We'll check this advert and put it live @(ViewData["IsOwner"] is true ? "shortly." : "shortly - we'll email you when it's done.")
+            @if (ViewData["IsOwner"] is true)
+            {
+                <a asp-controller="AdminReview" asp-action="Index" class="alert-link">Check it now</a>
+            }
+        </div>
+    </div>
 }
 
 <div class="a-card mb-4">

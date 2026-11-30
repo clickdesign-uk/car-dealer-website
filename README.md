@@ -31,6 +31,7 @@ Most car website templates are generic. This one is built for how UK dealers act
 | Admin | Login, add/edit/delete cars, number plate lookup, bulk photo upload with auto-resize, reserved/sold status |
 | Enquiries | Contact form per car or general, emailed to the dealer and listed in the admin |
 | Import / export | CSV stock import (add or update by registration) and export |
+| Marketplace (optional) | Turn one site into a local car marketplace: dealer pages, private sellers, advert checking, sales and commission tracking |
 | SEO | Page descriptions, canonical links, social sharing tags, schema.org `Car` data, `sitemap.xml`, `robots.txt` |
 
 ## Quick start with Docker
@@ -106,6 +107,13 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 | `Demo:Enabled` | `Demo__Enabled` | Demo mode: banner, shared login, emails off, hidden from Google, nightly reset |
 | `Demo:AdminEmail`, `Demo:AdminPassword` | `Demo__AdminEmail` ... | The shared demo login shown on the login page |
 | `Demo:ResetHour`, `Demo:MaxCars` | `Demo__ResetHour` ... | Reset time (UK, default 3am) and car limit (default 40) |
+| `Marketplace:Enabled` | `Marketplace__Enabled` | Turn the site into a local marketplace (see below) |
+| `Marketplace:Area` | `Marketplace__Area` | Town or area name used on the site, e.g. `Bolton` |
+| `Marketplace:PrivateSellers` | `Marketplace__PrivateSellers` | Let the public advertise their car at `/sell` (default on) |
+| `Marketplace:DealerSignup` | `Marketplace__DealerSignup` | Let dealers apply at `/join` (default on) |
+| `Marketplace:DealerCommissionPercent` | `Marketplace__DealerCommissionPercent` | Default commission for new dealers, e.g. `1.5` (default 0) |
+| `Marketplace:PrivateCommissionPercent` | `Marketplace__PrivateCommissionPercent` | Default commission for new private sellers (default 0) |
+| `Marketplace:PrivateFeeText` | `Marketplace__PrivateFeeText` | Optional line about fees shown to private sellers, e.g. `Free to list. 1% fee only when your car sells.` |
 
 Everything except the database and dealer name is optional: features switch on when their settings are filled in.
 
@@ -126,6 +134,26 @@ Any SMTP service works (your email provider, Microsoft 365, Brevo, Mailgun, Amaz
 If SMTP isn't set up, enquiries are still saved and shown in the admin.
 
 Never commit real passwords or API keys.
+
+## Marketplace mode
+
+Set `Marketplace__Enabled=true` and one site becomes a local car marketplace (think a mini AutoTrader for one town).
+Single-dealer sites don't change unless you turn it on.
+
+- **The site owner** keeps their own stock and runs the marketplace: approves dealers, checks private adverts,
+  sets each seller's commission and sees every sale.
+- **Dealers** apply at `/join` (or the owner adds them). Once approved, their cars go live straight away and they get
+  a dealer page at `/dealers/their-name` with logo, hours and directions. They manage only their own cars, enquiries,
+  staff logins and CSV imports.
+- **Private sellers** sign up at `/sell`, enter their reg, add photos and a price. Each advert (and each change to it)
+  waits in **Adverts to check** until the owner approves it, or sends it back with a note. Buyers only see the postcode
+  area (e.g. BL3), never an address, and the phone number only if the seller chooses.
+- **Enquiries** go straight to the car's seller.
+- **Sales and commission**: when a seller marks a car sold they enter the sale price. **Sales & commission** shows
+  each month's sales and commission per seller, with a CSV download for invoicing; the owner marks commission as paid.
+
+The marketplace adds `/terms` and extra wording to the privacy notice. Both are starting points - have them checked
+before relying on them.
 
 ## Releases
 
@@ -180,6 +208,7 @@ uk-car-dealer-website/
 - [x] CSV stock import and export
 - [x] Docker setup for one-command install
 - [x] Demo site
+- [x] Marketplace mode: dealers, private sellers, advert checking, commission tracking
 - [ ] Finance calculator
 - [ ] Part-exchange valuation form
 

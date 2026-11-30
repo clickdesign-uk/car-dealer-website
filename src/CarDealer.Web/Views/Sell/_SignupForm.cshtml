@@ -1,0 +1,77 @@
+@model SellerSignupForm
+@{
+    var isDealer = Model.Type == SellerType.Dealer;
+}
+<form method="post" novalidate>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+    @* Honeypot: hidden from people, bots fill it in. *@
+    <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+        <label for="Website2">Leave this empty</label>
+        <input type="text" id="Website2" name="Website2" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12">
+            <label asp-for="Name" class="form-label">@(isDealer ? "Dealership name" : "Your name")</label>
+            <input asp-for="Name" class="form-control" autocomplete="@(isDealer ? "organization" : "name")" required />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Email" class="form-label">Email</label>
+            <input asp-for="Email" class="form-control" type="email" autocomplete="email" required />
+            <span asp-validation-for="Email" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Phone" class="form-label">Phone</label>
+            <input asp-for="Phone" class="form-control" type="tel" autocomplete="tel" required />
+            <span asp-validation-for="Phone" class="text-danger small"></span>
+        </div>
+        @if (isDealer)
+        {
+            <div class="col-md-8">
+                <label asp-for="Address" class="form-label">Address</label>
+                <input asp-for="Address" class="form-control" autocomplete="street-address" />
+            </div>
+        }
+        <div class="@(isDealer ? "col-md-4" : "col-md-6")">
+            <label asp-for="Postcode" class="form-label">Postcode</label>
+            <input asp-for="Postcode" class="form-control text-uppercase" autocomplete="postal-code" required />
+            <span asp-validation-for="Postcode" class="text-danger small"></span>
+            @if (!isDealer)
+            {
+                <div class="form-text">Buyers only see the area (e.g. BL3), never your address.</div>
+            }
+        </div>
+        @if (isDealer)
+        {
+            <div class="col-12">
+                <label asp-for="Website" class="form-label">Website (optional)</label>
+                <input asp-for="Website" class="form-control" type="url" placeholder="https://" />
+                <span asp-validation-for="Website" class="text-danger small"></span>
+            </div>
+        }
+        <div class="@(isDealer ? "col-12" : "col-md-6")">
+            <label asp-for="Password" class="form-label">Choose a password</label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" minlength="12" required />
+            <div class="form-text">At least 12 characters.</div>
+            <span asp-validation-for="Password" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <div class="form-check">
+                @* Plain checkbox: checked by the server (client-side range checks don't work on checkboxes). *@
+                <input type="checkbox" id="AcceptTerms" name="AcceptTerms" value="true" class="form-check-input" checked="@Model.AcceptTerms" />
+                <label for="AcceptTerms" class="form-check-label">
+                    I agree to the <a asp-controller="Home" asp-action="Terms" target="_blank">terms</a> and <a asp-controller="Home" asp-action="Privacy" target="_blank">privacy notice</a>
+                </label>
+            </div>
+            <span asp-validation-for="AcceptTerms" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary btn-lg w-100" data-loading-text="Creating your account...">
+                @(isDealer ? "Apply to list my cars" : "Create account & add my car")
+            </button>
+            <p class="small text-muted-2 text-center mt-3 mb-0">Already have an account? <a asp-controller="AdminAccount" asp-action="Login">Sign in</a></p>
+        </div>
+    </div>
+</form>

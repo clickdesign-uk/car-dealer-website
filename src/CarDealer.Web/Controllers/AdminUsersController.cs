@@ -11,12 +11,12 @@ namespace CarDealer.Web.Controllers;
 /// <summary>Staff logins. Everyone with a login can manage cars, enquiries and other logins.</summary>
 [Authorize]
 [Route("admin/users")]
-public class AdminUsersController(AppDbContext db, IOptions<DemoOptions> demo, ILogger<AdminUsersController> logger) : Controller
+public class AdminUsersController(AppDbContext db, CurrentUser me, IOptions<DemoOptions> demo, ILogger<AdminUsersController> logger) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
-        ViewData["Users"] = await db.AdminUsers.AsNoTracking().OrderBy(u => u.Email).ToListAsync();
+        ViewData["Users"] = await me.Logins(db).AsNoTracking().OrderBy(u => u.Email).ToListAsync();
         ViewData["CurrentUserId"] = AdminSession.UserId(User);
         return View(new NewStaffViewModel());
     }
@@ -33,12 +33,12 @@ public class AdminUsersController(AppDbContext db, IOptions<DemoOptions> demo, I
 
         if (!ModelState.IsValid)
         {
-            ViewData["Users"] = await db.AdminUsers.AsNoTracking().OrderBy(u => u.Email).ToListAsync();
+            ViewData["Users"] = await me.Logins(db).AsNoTracking().OrderBy(u => u.Email).ToListAsync();
             ViewData["CurrentUserId"] = AdminSession.UserId(User);
             return View(nameof(Index), model);
         }
 
-        var user = new AdminUser { Email = email };
+        var user = new AdminUser { Email = email, SellerId = me.SellerId };
         AdminSession.SetPassword(user, model.Password);
         db.AdminUsers.Add(user);
         await db.SaveChangesAsync();
@@ -54,7 +54,7 @@ public class AdminUsersController(AppDbContext db, IOptions<DemoOptions> demo, I
         if (BlockedOnDemo())
             return RedirectToAction(nameof(Index));
 
-        var user = await db.AdminUsers.FindAsync(id);
+        var user = await me.Logins(db).FirstOrDefaultAsync(u => u.Id == id);
         if (user is null)
             return NotFound();
         if (string.IsNullOrEmpty(password) || password.Length < AdminSession.MinPasswordLength)
@@ -82,10 +82,10 @@ public class AdminUsersController(AppDbContext db, IOptions<DemoOptions> demo, I
             TempData["Error"] = "You can't remove your own login.";
             return RedirectToAction(nameof(Index));
         }
-        var user = await db.AdminUsers.FindAsync(id);
+        var user = await me.Logins(db).FirstOrDefaultAsync(u => u.Id == id);
         if (user is null)
             return NotFound();
-        if (await db.AdminUsers.CountAsync() <= 1)
+        if (await me.Logins(db).CountAsync() <= 1)
         {
             TempData["Error"] = "There must always be at least one login.";
             return RedirectToAction(nameof(Index));

@@ -50,6 +50,14 @@ public class AdminAccountController(AppDbContext db, IOptions<DemoOptions> demo,
         if (result == PasswordVerificationResult.Failed)
             return LoginFailed(model);
 
+        if (user.SellerId is int sellerId &&
+            await db.Sellers.AnyAsync(s => s.Id == sellerId && s.Status == SellerStatus.Suspended))
+        {
+            ModelState.AddModelError(string.Empty, "This account has been suspended. Please contact us.");
+            model.Password = "";
+            return View(model);
+        }
+
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
             user.PasswordHash = Hasher.HashPassword(user, model.Password);
         user.LastLoginAt = DateTime.UtcNow;

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
-[Authorize]
+[Authorize, OwnerOnly]
 [Route("admin/branding")]
 public class AdminBrandingController(Branding branding, IOptions<DemoOptions> demo, ILogger<AdminBrandingController> logger) : Controller
 {

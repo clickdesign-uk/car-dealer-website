@@ -2,8 +2,11 @@
 @inject CarDealer.Web.Services.SiteUrl SiteUrl
 @inject CarDealer.Web.Services.Branding Branding
 @inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
+@inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
 @{
     var dealer = DealerSettings.Value;
+    var market = MarketSettings.Value;
+    var isMarket = market.Enabled;
     var title = ViewData["Title"] is string t && t.Length > 0 ? t + " | " + dealer.Name : dealer.Name;
     var description = ViewData["Description"] as string
                       ?? dealer.Tagline
@@ -111,11 +114,23 @@
             <div class="collapse navbar-collapse" id="mainNav">
                 <ul class="navbar-nav mx-auto mb-2 mb-lg-0">
                     <li class="nav-item"><a class="nav-link @(On("/") ? "active" : "")" asp-controller="Home" asp-action="Index">Home</a></li>
-                    <li class="nav-item"><a class="nav-link @(On("/cars") ? "active" : "")" asp-controller="Cars" asp-action="Index">Cars for Sale</a></li>
+                    <li class="nav-item"><a class="nav-link @(On("/cars") ? "active" : "")" asp-controller="Cars" asp-action="Index">@(isMarket ? "Buy a car" : "Cars for Sale")</a></li>
+                    @if (isMarket)
+                    {
+                        <li class="nav-item"><a class="nav-link @(On("/dealers") ? "active" : "")" asp-controller="Dealers" asp-action="Index">Dealers</a></li>
+                        @if (market.PrivateSellers)
+                        {
+                            <li class="nav-item"><a class="nav-link @(On("/sell") ? "active" : "")" asp-controller="Sell" asp-action="Index">Sell your car</a></li>
+                        }
+                    }
                     <li class="nav-item"><a class="nav-link @(On("/contact") ? "active" : "")" asp-controller="Contact" asp-action="Index">Contact</a></li>
                     @if (isAuthed)
                     {
-                        <li class="nav-item"><a class="nav-link" asp-controller="AdminCars" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>Admin</a></li>
+                        <li class="nav-item"><a class="nav-link" asp-controller="AdminCars" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>@(isMarket ? "My account" : "Admin")</a></li>
+                    }
+                    else if (isMarket)
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="AdminAccount" asp-action="Login"><i class="bi bi-person-circle me-1"></i>Sign in</a></li>
                     }
                 </ul>
                 <div class="d-flex align-items-center gap-2">
@@ -148,6 +163,18 @@
                         <li><a asp-controller="Cars" asp-action="Index">All cars</a></li>
                         <li><a asp-controller="Cars" asp-action="Index" asp-route-Sort="price-asc">Lowest prices</a></li>
                         <li><a asp-controller="Cars" asp-action="Index" asp-route-Sort="mileage">Lowest mileage</a></li>
+                        @if (isMarket)
+                        {
+                            <li><a asp-controller="Dealers" asp-action="Index">Local dealers</a></li>
+                            @if (market.PrivateSellers)
+                            {
+                                <li><a asp-controller="Sell" asp-action="Index">Sell your car</a></li>
+                            }
+                            @if (market.DealerSignup)
+                            {
+                                <li><a asp-controller="Sell" asp-action="Join">List your dealership</a></li>
+                            }
+                        }
                         <li><a asp-controller="Contact" asp-action="Index">Contact us</a></li>
                     </ul>
                 </div>
@@ -193,8 +220,12 @@
                 <span>&copy; @DateTime.UtcNow.Year @dealer.Name</span>
                 <span>
                     <a asp-controller="Home" asp-action="Privacy">Privacy</a> &middot;
+                    @if (isMarket)
+                    {
+                        <a asp-controller="Home" asp-action="Terms">Terms</a> @Html.Raw("&middot;")
+                    }
                     <a href="/sitemap.xml">Sitemap</a> &middot;
-                    <a asp-controller="AdminAccount" asp-action="Login">Dealer login</a>
+                    <a asp-controller="AdminAccount" asp-action="Login">@(isMarket ? "Sign in" : "Dealer login")</a>
                 </span>
             </div>
         </div>
@@ -214,14 +245,21 @@
         {
             <a href="/cars?Sort=price-asc"><i class="bi bi-tag"></i><span>Deals</span></a>
         }
-        <a asp-controller="Contact" asp-action="Index" class="@(On("/contact") ? "active" : "")"><i class="bi @(On("/contact") ? "bi-chat-dots-fill" : "bi-chat-dots")"></i><span>Contact</span></a>
+        @if (isMarket && market.PrivateSellers)
+        {
+            <a asp-controller="Sell" asp-action="Index" class="@(On("/sell") ? "active" : "")"><i class="bi @(On("/sell") ? "bi-tag-fill" : "bi-tag")"></i><span>Sell</span></a>
+        }
+        else
+        {
+            <a asp-controller="Contact" asp-action="Index" class="@(On("/contact") ? "active" : "")"><i class="bi @(On("/contact") ? "bi-chat-dots-fill" : "bi-chat-dots")"></i><span>Contact</span></a>
+        }
         @if (isAuthed)
         {
             <a asp-controller="AdminCars" asp-action="Index"><span class="tab-avatar">@((User.Identity!.Name ?? "A")[..1].ToUpperInvariant())</span><span>Admin</span></a>
         }
         else
         {
-            <a asp-controller="AdminAccount" asp-action="Login" class="@(On("/admin") ? "active" : "")"><i class="bi bi-person-circle"></i><span>Dealer</span></a>
+            <a asp-controller="AdminAccount" asp-action="Login" class="@(On("/admin") ? "active" : "")"><i class="bi bi-person-circle"></i><span>@(isMarket ? "Sign in" : "Dealer")</span></a>
         }
     </nav>
 

@@ -1,4 +1,5 @@
 using CarDealer.Web.Data;
+using CarDealer.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,13 +8,13 @@ namespace CarDealer.Web.Controllers;
 
 [Authorize]
 [Route("admin/enquiries")]
-public class AdminEnquiriesController(AppDbContext db) : Controller
+public class AdminEnquiriesController(AppDbContext db, CurrentUser me) : Controller
 {
     // GET /admin/enquiries?all=true
     [HttpGet("")]
     public async Task<IActionResult> Index(bool all = false)
     {
-        var query = db.Enquiries.AsNoTracking().Include(e => e.Car).AsQueryable();
+        var query = me.Enquiries(db).AsNoTracking().Include(e => e.Car).Include(e => e.Seller).AsQueryable();
         if (!all)
             query = query.Where(e => !e.Handled);
 
@@ -24,7 +25,7 @@ public class AdminEnquiriesController(AppDbContext db) : Controller
     [HttpPost("{id:int}/handled")]
     public async Task<IActionResult> ToggleHandled(int id, bool all = false)
     {
-        var enquiry = await db.Enquiries.FindAsync(id);
+        var enquiry = await me.Enquiries(db).FirstOrDefaultAsync(e => e.Id == id);
         if (enquiry is null)
             return NotFound();
 
@@ -37,7 +38,7 @@ public class AdminEnquiriesController(AppDbContext db) : Controller
     [HttpPost("{id:int}/delete")]
     public async Task<IActionResult> Delete(int id, bool all = false)
     {
-        var enquiry = await db.Enquiries.FindAsync(id);
+        var enquiry = await me.Enquiries(db).FirstOrDefaultAsync(e => e.Id == id);
         if (enquiry is null)
             return NotFound();
 

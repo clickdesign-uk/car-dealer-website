@@ -13,8 +13,17 @@
     var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
     var forSale = Model.Status != CarStatus.Sold;
 
+    // Who to contact: the car's seller on a marketplace, otherwise the dealership.
+    var seller = Model.Seller;
+    var sellerName = seller?.Name ?? dealer.Name;
+    var callPhone = seller is null ? dealer.Phone : seller.ShowPhone ? seller.Phone : null;
+    var callLink = seller is null ? dealer.PhoneLink : seller.PhoneLink;
+    var waMessage = $"Hi, I'm interested in the {Model.Title} ({Model.PriceText}): {pageUrl}";
+    var whatsApp = seller is null ? dealer.WhatsAppLink(waMessage) : seller.WhatsAppLink(waMessage);
+    var sellerCars = ViewData["SellerCarCount"] as int? ?? 0;
+
     ViewData["Title"] = Model.Title + " - " + Model.PriceText;
-    ViewData["Description"] = $"{Model.Title} for sale at {dealer.Name}: {Model.PriceText}, {Model.MileageText}, " +
+    ViewData["Description"] = $"{Model.Title} for sale at {Model.Seller?.Name ?? dealer.Name}: {Model.PriceText}, {Model.MileageText}, " +
                               $"{Model.FuelType.DisplayName()}, {Model.Transmission.DisplayName()}.";
     ViewData["Canonical"] = pageUrl;
     ViewData["OgImage"] = imageUrls.FirstOrDefault();
@@ -43,7 +52,7 @@
 }
 
 @section Head {
-    <script type="application/ld+json">@Html.Raw(StructuredData.ForCar(Model, pageUrl, imageUrls, dealer.Name))</script>
+    <script type="application/ld+json">@Html.Raw(StructuredData.ForCar(Model, pageUrl, imageUrls, sellerName))</script>
 }
 
 <section class="page-header py-4">
@@ -229,13 +238,13 @@
                     @if (forSale)
                     {
                         <div class="d-grid gap-2">
-                            @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+                            @if (!string.IsNullOrWhiteSpace(callPhone))
                             {
-                                <a class="btn btn-primary btn-lg" href="tel:@dealer.PhoneLink"><i class="bi bi-telephone me-2"></i>Call @dealer.Phone</a>
+                                <a class="btn btn-primary btn-lg" href="tel:@callLink"><i class="bi bi-telephone me-2"></i>Call @callPhone</a>
                             }
-                            @if (dealer.WhatsAppLink($"Hi, I'm interested in the {Model.Title} ({Model.PriceText}): {pageUrl}") is string wa)
+                            @if (whatsApp is string wa)
                             {
-                                <a class="btn btn-whatsapp" href="@wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-2"></i>WhatsApp us</a>
+                                <a class="btn btn-whatsapp" href="@wa" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-2"></i>@(seller is null ? "WhatsApp us" : "WhatsApp the seller")</a>
                             }
                             <a class="btn btn-outline-primary" href="#enquire"><i class="bi bi-chat-left-text me-2"></i>Send an enquiry</a>
                         </div>
@@ -246,37 +255,70 @@
                     }
                 </div>
 
-                <div class="dealer-card">
-                    <h3 class="mb-2"><i class="bi bi-shop me-2"></i>@dealer.Name</h3>
-                    @if (!string.IsNullOrWhiteSpace(dealer.Address))
-                    {
-                        <p class="mb-2 small" style="white-space:pre-line">@dealer.Address</p>
-                    }
-                    <ul class="list-unstyled small mb-0 d-grid gap-1">
-                        @if (!string.IsNullOrWhiteSpace(dealer.Phone))
-                        {
-                            <li><i class="bi bi-telephone me-2"></i><a href="tel:@dealer.PhoneLink">@dealer.Phone</a></li>
-                        }
-                        @if (!string.IsNullOrWhiteSpace(dealer.Email))
-                        {
-                            <li><i class="bi bi-envelope me-2"></i><a href="mailto:@dealer.Email">@dealer.Email</a></li>
-                        }
-                        @if (dealer.DirectionsUrl is not null)
-                        {
-                            <li><i class="bi bi-signpost-split me-2"></i><a href="@dealer.DirectionsUrl" target="_blank" rel="noopener">Get directions</a></li>
-                        }
-                    </ul>
-                    @if (dealer.HoursLines.Count > 0)
-                    {
-                        <div class="small mt-3 pt-3 border-top border-secondary">
-                            <div class="fw-semibold text-white mb-1"><i class="bi bi-clock me-2"></i>Opening hours</div>
-                            @foreach (var line in dealer.HoursLines)
+                @if (seller is not null && !seller.IsDealer)
+                {
+                    <div class="dealer-card">
+                        <span class="trade-pill mb-2" style="background:rgba(255,255,255,.1);color:#fff"><i class="bi bi-person"></i>Private seller</span>
+                        <h3 class="mb-2">@("Sold by a private seller" + (seller.PostcodeArea is null ? "" : " in " + seller.PostcodeArea))</h3>
+                        <p class="small mb-0">Private sales have fewer legal protections than buying from a dealer. Always view the car,
+                            check the V5C logbook and MOT history, and never pay before you've seen it.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="dealer-card">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            @if (seller?.LogoUrl is string logo)
                             {
-                                <div>@line</div>
+                                <img src="@logo" alt="@seller.Name logo" class="seller-logo" />
                             }
+                            <div>
+                                @if (seller is not null)
+                                {
+                                    <span class="trade-pill mb-1" style="background:rgba(255,255,255,.1);color:#fff"><i class="bi bi-shop"></i>Dealer</span>
+                                }
+                                <h3 class="mb-0">@sellerName</h3>
+                            </div>
                         </div>
-                    }
-                </div>
+                        @{
+                            var addressLines = seller is null ? dealer.AddressLines : seller.AddressLines;
+                            var hours = seller is null ? dealer.HoursLines : seller.HoursLines;
+                            var directions = seller is null ? dealer.DirectionsUrl : seller.DirectionsUrl;
+                        }
+                        @if (addressLines.Count > 0)
+                        {
+                            <p class="mb-2 small">@string.Join(", ", addressLines)@(seller?.Postcode is null ? "" : ", " + seller.Postcode)</p>
+                        }
+                        <ul class="list-unstyled small mb-0 d-grid gap-1">
+                            @if (!string.IsNullOrWhiteSpace(callPhone))
+                            {
+                                <li><i class="bi bi-telephone me-2"></i><a href="tel:@callLink">@callPhone</a></li>
+                            }
+                            @if (seller is null && !string.IsNullOrWhiteSpace(dealer.Email))
+                            {
+                                <li><i class="bi bi-envelope me-2"></i><a href="mailto:@dealer.Email">@dealer.Email</a></li>
+                            }
+                            @if (directions is not null)
+                            {
+                                <li><i class="bi bi-signpost-split me-2"></i><a href="@directions" target="_blank" rel="noopener">Get directions</a></li>
+                            }
+                            @if (seller is not null && sellerCars > 1)
+                            {
+                                <li><i class="bi bi-car-front me-2"></i><a asp-controller="Dealers" asp-action="Details" asp-route-slug="@seller.Slug">See all @sellerCars cars from @seller.Name</a></li>
+                            }
+                        </ul>
+                        @if (hours.Count > 0)
+                        {
+                            <div class="small mt-3 pt-3 border-top border-secondary">
+                                <div class="fw-semibold text-white mb-1"><i class="bi bi-clock me-2"></i>Opening hours</div>
+                                @foreach (var line in hours)
+                                {
+                                    <div>@line</div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -290,9 +332,9 @@
                 <div class="fw-800 text-ink display-font">@Model.PriceText</div>
                 <div class="small text-muted-2 text-truncate">@Model.Year @Model.Make @Model.Model</div>
             </div>
-            @if (!string.IsNullOrWhiteSpace(dealer.Phone))
+            @if (!string.IsNullOrWhiteSpace(callPhone))
             {
-                <a class="btn btn-light btn-icon" href="tel:@dealer.PhoneLink" aria-label="Call @dealer.Phone"><i class="bi bi-telephone"></i></a>
+                <a class="btn btn-light btn-icon" href="tel:@callLink" aria-label="Call @callPhone"><i class="bi bi-telephone"></i></a>
             }
             <a class="btn btn-primary" href="#enquire">Enquire</a>
         </div>

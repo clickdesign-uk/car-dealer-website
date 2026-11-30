@@ -1,0 +1,92 @@
+@model SellerProfileForm
+@{
+    var seller = (Seller)ViewData["Seller"]!;
+    var isDealer = seller.IsDealer;
+    ViewData["Title"] = "My details";
+}
+
+@section Actions {
+    @if (isDealer && seller.Status == SellerStatus.Approved)
+    {
+        <a asp-controller="Dealers" asp-action="Details" asp-route-slug="@seller.Slug" target="_blank" rel="noopener" class="btn btn-light"><i class="bi bi-box-arrow-up-right me-1"></i>My dealer page</a>
+    }
+}
+
+<div class="a-card" style="max-width:820px">
+    <div class="a-card-header">
+        <h2><i class="bi bi-person-vcard text-primary me-2"></i>@(isDealer ? "Dealership details" : "Your details")</h2>
+        <span class="small text-muted-2">@(isDealer ? "Shown on your dealer page and adverts" : "Buyers see your name and postcode area only")</span>
+    </div>
+    <div class="a-card-body">
+        <form method="post" asp-action="Index" enctype="multipart/form-data">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Name" class="form-label">@(isDealer ? "Dealership name" : "Your name")</label>
+                    <input asp-for="Name" class="form-control" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" type="email" />
+                    <div class="form-text">Buyers' messages are sent here. Your login email doesn't change.</div>
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Phone" class="form-label"></label>
+                    <input asp-for="Phone" class="form-control" type="tel" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                    <div class="form-check mt-1">
+                        <input asp-for="ShowPhone" class="form-check-input" />
+                        <label asp-for="ShowPhone" class="form-check-label small"></label>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="WhatsApp" class="form-label">WhatsApp (optional)</label>
+                    <input asp-for="WhatsApp" class="form-control" type="tel" placeholder="07..." />
+                    <div class="form-text">Adds a WhatsApp button to your adverts.</div>
+                </div>
+                @if (isDealer)
+                {
+                    <div class="col-md-8">
+                        <label asp-for="Address" class="form-label"></label>
+                        <input asp-for="Address" class="form-control" />
+                    </div>
+                }
+                <div class="@(isDealer ? "col-md-4" : "col-md-6")">
+                    <label asp-for="Postcode" class="form-label"></label>
+                    <input asp-for="Postcode" class="form-control text-uppercase" />
+                    <span asp-validation-for="Postcode" class="text-danger small"></span>
+                </div>
+                @if (isDealer)
+                {
+                    <div class="col-12">
+                        <label asp-for="OpeningHours" class="form-label"></label>
+                        <input asp-for="OpeningHours" class="form-control" placeholder="Mon-Fri 9am-6pm | Sat 9am-5pm | Sun closed" />
+                        <div class="form-text">Separate lines with |</div>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="About" class="form-label"></label>
+                        <textarea asp-for="About" class="form-control" rows="4" placeholder="A few lines about your dealership: how long you've been trading, warranties, part-exchange..."></textarea>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Website" class="form-label">Website (optional)</label>
+                        <input asp-for="Website" class="form-control" type="url" placeholder="https://" />
+                        <span asp-validation-for="Website" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="logo" class="form-label">Logo</label>
+                        <div class="d-flex align-items-center gap-3">
+                            <partial name="_SellerMark" model="seller" view-data='new ViewDataDictionary(ViewData) { ["Size"] = "" }' />
+                            <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" />
+                        </div>
+                        <div class="form-text">PNG, JPG or WebP, up to 2 MB.</div>
+                    </div>
+                }
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

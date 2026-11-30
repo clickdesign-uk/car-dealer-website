@@ -302,3 +302,20 @@ body.has-mobile-cta .toast-stack { bottom: 5.5rem; }
 .thanks-icon { width: 72px; height: 72px; border-radius: 50%; background: #e6f6ef; color: var(--sm-success); display: inline-flex; align-items: center; justify-content: center; font-size: 2rem; }
 .demo-banner { background: #1c2638; color: rgba(255, 255, 255, .85); position: relative; z-index: 1031; }
 .demo-banner a:hover { color: #fff !important; }
+
+/* ---------- Marketplace ---------- */
+.vcard-seller { display: flex; align-items: center; gap: .4rem; font-size: .78rem; color: var(--sm-muted); margin: -.35rem 0 .75rem; min-width: 0; }
+.vcard-seller i { color: var(--sm-primary); }
+.seller-logo { width: 56px; height: 56px; border-radius: 14px; object-fit: contain; background: #fff; border: 1px solid var(--sm-line); padding: 4px; flex-shrink: 0; }
+.seller-logo-lg { width: 88px; height: 88px; border-radius: 18px; }
+.seller-mono { width: 56px; height: 56px; border-radius: 14px; background: var(--sm-ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-family: var(--sm-font-display); flex-shrink: 0; }
+.dealer-tile { background: #fff; border: 1px solid var(--sm-line); border-radius: var(--sm-radius); padding: 1.1rem; display: flex; gap: .9rem; align-items: center; color: var(--sm-ink); height: 100%; transition: all .2s; }
+.dealer-tile:hover { border-color: var(--sm-primary); box-shadow: var(--sm-shadow); transform: translateY(-2px); color: var(--sm-ink); }
+.sell-steps { counter-reset: step; display: grid; gap: 1rem; }
+.sell-steps li { list-style: none; display: flex; gap: .9rem; align-items: flex-start; }
+.sell-steps li::before { counter-increment: step; content: counter(step); width: 34px; height: 34px; border-radius: 50%; background: var(--sm-primary); color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.trade-pill { display: inline-flex; align-items: center; gap: .35rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .25rem .6rem; border-radius: 999px; background: var(--sm-primary-50); color: var(--sm-primary); }
+.min-w-0 { min-width: 0; }
+.dealer-hero { background: #fff; border-bottom: 1px solid var(--sm-line); padding: 2rem 0; }
+.review-card { background: #fff; border: 1px solid var(--sm-line); border-radius: var(--sm-radius); overflow: hidden; }
+.review-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: var(--sm-bg); }

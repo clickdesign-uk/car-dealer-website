@@ -1,18 +1,51 @@
 @model List<Car>
 @{
-    ViewData["Title"] = "Cars";
+    ViewData["Title"] = ViewData["NeedsReview"] is true ? "My adverts" : "Cars";
     var current = ViewData["Status"] as CarStatus?;
+    var isOwner = ViewData["IsOwner"] is true;
+    var isMarket = ViewData["IsMarketplace"] is true;
+    var needsReview = ViewData["NeedsReview"] is true;
+    var sellers = ViewData["Sellers"] as List<Seller>;
+    var sellerFilter = ViewData["SellerFilter"] as int?;
+    var showSeller = isOwner && isMarket;
+    var tabs = Enum.GetValues<CarStatus>()
+        .Where(st => isMarket || st is not (CarStatus.Pending or CarStatus.Rejected))
+        .ToList();
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    // Quick status changes offered in each row's menu.
+    var quick = new[] { CarStatus.Available, CarStatus.Reserved, CarStatus.Sold, CarStatus.Draft };
+    string QuickLabel(CarStatus st) => needsReview && st == CarStatus.Available ? "Send for checking" : "Mark as " + st.DisplayName().ToLowerInvariant();
 }
 
 @section Actions {
     <a class="btn btn-primary appbar-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Add car</a>
 }
 
+@if (showSeller && sellers is { Count: > 0 })
+{
+    <form method="get" asp-action="Index" class="d-flex gap-2 align-items-center mb-3" style="max-width:420px">
+        @if (current is not null)
+        {
+            <input type="hidden" name="status" value="@current" />
+        }
+        <label for="seller-filter" class="small fw-semibold text-nowrap">Listed by</label>
+        <select id="seller-filter" name="seller" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">Everyone</option>
+            <option value="0" selected="@(sellerFilter == 0)">Our own stock</option>
+            @foreach (var x in sellers)
+            {
+                <option value="@x.Id" selected="@(sellerFilter == x.Id)">@(x.Name + (x.IsDealer ? "" : " (private)"))</option>
+            }
+        </select>
+        <noscript><button class="btn btn-sm btn-light">Go</button></noscript>
+    </form>
+}
+
 <div class="status-tabs mb-3">
-    <a class="@(current is null ? "active" : "")" asp-action="Index">All</a>
-    @foreach (var s in Enum.GetValues<CarStatus>())
+    <a class="@(current is null ? "active" : "")" asp-action="Index" asp-route-seller="@sellerFilter">All</a>
+    @foreach (var s in tabs)
     {
-        <a class="@(current == s ? "active" : "")" asp-action="Index" asp-route-status="@s">@s.DisplayName()</a>
+        <a class="@(current == s ? "active" : "")" asp-action="Index" asp-route-status="@s" asp-route-seller="@sellerFilter">@s.DisplayName()</a>
     }
 </div>
 
@@ -40,6 +73,10 @@
                         <th>Price</th>
                         <th>Mileage</th>
                         <th>Photos</th>
+                        @if (showSeller)
+                        {
+                            <th>Listed by</th>
+                        }
                         <th>Status</th>
                         <th class="text-end">Actions</th>
                     </tr>
@@ -53,6 +90,8 @@
                             CarStatus.Available => "text-bg-success",
                             CarStatus.Reserved => "bg-purple",
                             CarStatus.Sold => "text-bg-secondary",
+                            CarStatus.Pending => "text-bg-warning",
+                            CarStatus.Rejected => "text-bg-danger",
                             _ => "text-bg-light border",
                         };
                         <tr>
@@ -87,25 +126,59 @@
                                     <span><i class="bi bi-camera me-1 text-muted-2"></i>@car.Photos.Count</span>
                                 }
                             </td>
-                            <td data-label="Status"><span class="badge @badge">@car.Status.DisplayName()</span></td>
+                            @if (showSeller)
+                            {
+                                <td data-label="Listed by" class="small">
+                                    @if (car.Seller is null)
+                                    {
+                                        <span class="text-muted-2">Our stock</span>
+                                    }
+                                    else
+                                    {
+                                        <a asp-controller="AdminSellers" asp-action="Edit" asp-route-id="@car.SellerId" class="text-ink">@car.Seller.Name</a>
+                                        @if (!car.Seller.IsDealer)
+                                        {
+                                            <span class="badge text-bg-light border">Private</span>
+                                        }
+                                    }
+                                </td>
+                            }
+                            <td data-label="Status">
+                                <span class="badge @badge">@car.Status.DisplayName()</span>
+                                @if (car.Status == CarStatus.Sold && car.SoldPrice is decimal sold)
+                                {
+                                    <div class="small text-muted-2">@sold.ToString("C0", uk)</div>
+                                }
+                            </td>
                             <td class="cell-actions">
                                 <div class="table-actions">
                                     <div class="dropdown">
-                                        <button class="btn btn-ghost" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Change status" title="Change status"><i class="bi bi-flag"></i></button>
-                                        <ul class="dropdown-menu dropdown-menu-end">
-                                            @foreach (var s in new[] { CarStatus.Available, CarStatus.Reserved, CarStatus.Sold, CarStatus.Draft })
+                                        <button class="btn btn-ghost" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Change status" title="Change status"><i class="bi bi-flag"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end" style="min-width:240px">
+                                            @foreach (var s in quick)
                                             {
-                                                if (s == car.Status) { continue; }
+                                                if (s == car.Status || (s == CarStatus.Available && needsReview && car.Status == CarStatus.Pending)) { continue; }
                                                 <li>
-                                                    <form method="post" asp-action="SetStatus" asp-route-id="@car.Id" class="m-0">
+                                                    <form method="post" asp-action="SetStatus" asp-route-id="@car.Id" class="m-0 @(s == CarStatus.Sold ? "px-3 py-2" : "")">
                                                         <input type="hidden" name="status" value="@s" />
-                                                        <button type="submit" class="dropdown-item" data-no-loading="1">Mark as @s.DisplayName().ToLowerInvariant()</button>
+                                                        @if (s == CarStatus.Sold && isMarket)
+                                                        {
+                                                            <label class="small fw-semibold mb-1" for="sold-@car.Id">Sold for (£)</label>
+                                                            <div class="input-group input-group-sm">
+                                                                <input id="sold-@car.Id" name="soldPrice" type="number" min="1" step="1" class="form-control" value="@car.Price.ToString("0")" />
+                                                                <button type="submit" class="btn btn-dark" data-no-loading="1">Mark sold</button>
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <button type="submit" class="dropdown-item" data-no-loading="1">@QuickLabel(s)</button>
+                                                        }
                                                     </form>
                                                 </li>
                                             }
                                         </ul>
                                     </div>
-                                    @if (car.Status != CarStatus.Draft)
+                                    @if (car.Status is CarStatus.Available or CarStatus.Reserved or CarStatus.Sold)
                                     {
                                         <a class="btn btn-ghost" asp-controller="Cars" asp-action="Details" asp-route-id="@car.Id" asp-route-slug="@car.Slug" target="_blank" rel="noopener" aria-label="View on website" title="View on website"><i class="bi bi-eye"></i></a>
                                     }

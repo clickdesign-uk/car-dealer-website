@@ -10,4 +10,7 @@ public class HomeViewModel
     public int StockCount { get; init; }
     public decimal? LowestPrice { get; init; }
     public required EnquiryForm Enquiry { get; init; }
+
+    /// <summary>Marketplace: dealers to show on the home page.</summary>
+    public IReadOnlyList<Seller> Dealers { get; init; } = [];
 }

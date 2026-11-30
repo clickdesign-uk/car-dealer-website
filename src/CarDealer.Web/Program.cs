@@ -33,11 +33,15 @@ builder.Services.Configure<DvlaOptions>(builder.Configuration.GetSection("Dvla")
 builder.Services.Configure<DvsaOptions>(builder.Configuration.GetSection("Dvsa"));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
+builder.Services.Configure<MarketplaceOptions>(builder.Configuration.GetSection("Marketplace"));
 builder.Services.AddHostedService<DemoReset>();
 builder.Services.AddSingleton<PhotoStorage>();
 builder.Services.AddSingleton<SiteUrl>();
 builder.Services.AddSingleton<Branding>();
 builder.Services.AddSingleton<EmailSender>();
+builder.Services.AddSingleton<SellerLogos>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddMemoryCache();
 
 // ---- UK vehicle data (optional: only used when API keys are set) ----
@@ -104,7 +108,11 @@ using (var scope = app.Services.CreateScope())
     if (demo.Enabled)
         DemoReset.EnsureDemoAdmin(db, demo);
     if (demo.Enabled || app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
+    {
         SeedData.AddSampleCars(db, scope.ServiceProvider.GetRequiredService<PhotoStorage>());
+        if (app.Configuration.GetValue<bool>("Marketplace:Enabled"))
+            SeedData.AddSampleSellers(db);
+    }
 
     // Privacy: don't keep buyers' messages for ever (default 12 months, set Enquiries:RetentionMonths).
     var months = app.Configuration.GetValue("Enquiries:RetentionMonths", 12);

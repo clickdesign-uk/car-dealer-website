@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CarPhoto> CarPhotos => Set<CarPhoto>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
     public DbSet<Enquiry> Enquiries => Set<Enquiry>();
+    public DbSet<Seller> Sellers => Set<Seller>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +33,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
              .WithOne(p => p.Car)
              .HasForeignKey(p => p.CarId)
              .OnDelete(DeleteBehavior.Cascade);
+
+            e.Property(c => c.SoldPrice).HasPrecision(10, 2);
+            e.Property(c => c.CommissionAmount).HasPrecision(10, 2);
+            e.HasIndex(c => c.SoldAt);
+            // A seller can't be deleted while they still have cars.
+            e.HasOne(c => c.Seller).WithMany(s => s.Cars).HasForeignKey(c => c.SellerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Seller>(e =>
+        {
+            e.Property(s => s.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(s => s.CommissionPercent).HasPrecision(5, 2);
+            e.Property(s => s.About).HasColumnType("text");
+            e.HasIndex(s => s.Slug).IsUnique();
+            e.HasIndex(s => s.Status);
         });
 
         modelBuilder.Entity<CarPhoto>(e =>
@@ -42,6 +59,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<AdminUser>(e =>
         {
             e.HasIndex(u => u.Email).IsUnique();
+            e.HasOne(u => u.Seller).WithMany().HasForeignKey(u => u.SellerId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Enquiry>(e =>
@@ -51,6 +69,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => x.Handled);
             // Deleting a car keeps its enquiries (CarTitle still says which car it was).
             e.HasOne(x => x.Car).WithMany().HasForeignKey(x => x.CarId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Seller).WithMany().HasForeignKey(x => x.SellerId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

@@ -5,9 +5,13 @@ namespace CarDealer.Web.Data;
 /// <summary>Search, filter and sort rules for the public listings. Kept separate so it can be unit tested.</summary>
 public static class CarQuery
 {
-    /// <summary>Cars that appear in public listings (drafts and sold cars are hidden).</summary>
+    /// <summary>
+    /// Cars that appear in public listings: available or reserved, and (on a marketplace) only from
+    /// approved sellers. Drafts, sold cars, adverts waiting for approval and suspended sellers are hidden.
+    /// </summary>
     public static IQueryable<Car> Listed(IQueryable<Car> cars) =>
-        cars.Where(c => c.Status == CarStatus.Available || c.Status == CarStatus.Reserved);
+        cars.Where(c => (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved) &&
+                        (c.SellerId == null || c.Seller!.Status == SellerStatus.Approved));
 
     public static IQueryable<Car> Apply(IQueryable<Car> cars, CarSearch s)
     {
@@ -32,6 +36,12 @@ public static class CarQuery
             q = q.Where(c => c.FuelType == fuel);
         if (s.Transmission is Transmission gearbox)
             q = q.Where(c => c.Transmission == gearbox);
+        if (!string.IsNullOrWhiteSpace(s.Dealer))
+            q = q.Where(c => c.Seller != null && c.Seller.Slug == s.Dealer);
+        if (s.SellerType is SellerType.Private)
+            q = q.Where(c => c.Seller != null && c.Seller.Type == SellerType.Private);
+        else if (s.SellerType is SellerType.Dealer)
+            q = q.Where(c => c.Seller == null || c.Seller.Type == SellerType.Dealer);
 
         return s.Sort switch
         {

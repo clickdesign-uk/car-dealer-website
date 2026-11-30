@@ -80,3 +80,25 @@ public class DemoOptions
         return nowUk < today ? today : today.AddDays(1);
     }
 }
+
+/// <summary>"Marketplace" section: many dealers and private sellers on one site.</summary>
+public class MarketplaceOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>The town or area, used in page text, e.g. "Bolton".</summary>
+    public string Area { get; set; } = "your area";
+
+    /// <summary>Let members of the public sign up and list their car (adverts need approval).</summary>
+    public bool PrivateSellers { get; set; } = true;
+
+    /// <summary>Let dealers apply to list their stock (the owner approves each dealer).</summary>
+    public bool DealerSignup { get; set; } = true;
+
+    /// <summary>Commission % given to new dealers and private sellers (the owner can change it per seller).</summary>
+    public decimal DealerCommissionPercent { get; set; }
+    public decimal PrivateCommissionPercent { get; set; }
+
+    /// <summary>Shown on the "Sell your car" page, e.g. "Free to list. 2% fee only when it sells."</summary>
+    public string? PrivateFeeText { get; set; }
+}
