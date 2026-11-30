@@ -21,6 +21,11 @@ Optional **marketplace mode** (`Marketplace__Enabled=true`). Nothing changes for
   cars hidden.
 - Terms page and marketplace wording in the privacy notice (drafts - get them checked).
 
+### Beta preview
+- `Preview__Enabled=true`: "BETA" banner, hidden from search engines, and an empty site is filled with example cars
+  (and sample dealers on a marketplace). Example cars are labelled "Example" and can't be enquired about.
+  Turn the preview off at launch and the example cars are removed automatically; real cars are never touched.
+
 ### Upgrading
 - Database changes are applied automatically on start (new `Sellers` table and columns).
 

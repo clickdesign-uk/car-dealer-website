@@ -107,6 +107,8 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 | `Demo:Enabled` | `Demo__Enabled` | Demo mode: banner, shared login, emails off, hidden from Google, nightly reset |
 | `Demo:AdminEmail`, `Demo:AdminPassword` | `Demo__AdminEmail` ... | The shared demo login shown on the login page |
 | `Demo:ResetHour`, `Demo:MaxCars` | `Demo__ResetHour` ... | Reset time (UK, default 3am) and car limit (default 40) |
+| `Preview:Enabled` | `Preview__Enabled` | Beta preview before launch: banner, hidden from Google, empty site filled with example cars marked "Example". Turn off at launch and the examples are removed |
+| `Preview:Message` | `Preview__Message` | Banner text for the beta preview |
 | `Marketplace:Enabled` | `Marketplace__Enabled` | Turn the site into a local marketplace (see below) |
 | `Marketplace:Area` | `Marketplace__Area` | Town or area name used on the site, e.g. `Bolton` |
 | `Marketplace:PrivateSellers` | `Marketplace__PrivateSellers` | Let the public advertise their car at `/sell` (default on) |

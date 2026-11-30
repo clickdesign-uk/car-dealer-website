@@ -108,6 +108,9 @@ namespace CarDealer.Web.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("Make")
                         .IsRequired()
                         .HasMaxLength(50)

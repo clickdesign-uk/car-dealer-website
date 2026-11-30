@@ -69,6 +69,9 @@ public class Car
     // ---- Marketplace ----
 
     /// <summary>Who's selling it. Empty = the site owner (and always empty on single-dealer sites).</summary>
+    /// <summary>Example car added by the sample data (beta preview / demo). Never shown as for sale.</summary>
+    public bool IsSample { get; set; }
+
     public int? SellerId { get; set; }
     public Seller? Seller { get; set; }
 

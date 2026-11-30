@@ -1,6 +1,17 @@
 @inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
+@inject Microsoft.Extensions.Options.IOptions<PreviewOptions> PreviewSettings
 @{
     var demo = DemoSettings.Value;
+    var preview = PreviewSettings.Value;
+}
+@if (preview.Enabled && !demo.Enabled)
+{
+    <div class="demo-banner" role="note">
+        <div class="container d-flex flex-wrap align-items-center justify-content-center gap-2 py-2 small">
+            <span class="badge bg-warning text-dark">BETA</span>
+            <span>@preview.Message</span>
+        </div>
+    </div>
 }
 @if (demo.Enabled)
 {

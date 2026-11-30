@@ -34,6 +34,7 @@ builder.Services.Configure<DvsaOptions>(builder.Configuration.GetSection("Dvsa")
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
 builder.Services.Configure<MarketplaceOptions>(builder.Configuration.GetSection("Marketplace"));
+builder.Services.Configure<PreviewOptions>(builder.Configuration.GetSection("Preview"));
 builder.Services.AddHostedService<DemoReset>();
 builder.Services.AddSingleton<PhotoStorage>();
 builder.Services.AddSingleton<SiteUrl>();
@@ -107,11 +108,18 @@ using (var scope = app.Services.CreateScope())
     var demo = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<DemoOptions>>().Value;
     if (demo.Enabled)
         DemoReset.EnsureDemoAdmin(db, demo);
-    if (demo.Enabled || app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
+    var preview = app.Configuration.GetValue<bool>("Preview:Enabled");
+    var photoStorage = scope.ServiceProvider.GetRequiredService<PhotoStorage>();
+    if (demo.Enabled || preview || app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
     {
-        SeedData.AddSampleCars(db, scope.ServiceProvider.GetRequiredService<PhotoStorage>());
+        SeedData.AddSampleCars(db, photoStorage);
         if (app.Configuration.GetValue<bool>("Marketplace:Enabled"))
             SeedData.AddSampleSellers(db);
+    }
+    else if (SeedData.RemoveSampleData(db, photoStorage) is int removed && removed > 0)
+    {
+        // Beta preview turned off: the site is live, so the example cars go.
+        app.Logger.LogInformation("Removed {Count} example cars now the preview is over", removed);
     }
 
     // Privacy: don't keep buyers' messages for ever (default 12 months, set Enquiries:RetentionMonths).
