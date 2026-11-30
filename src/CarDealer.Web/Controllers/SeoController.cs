@@ -4,10 +4,11 @@ using CarDealer.Web.Data;
 using CarDealer.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
-public class SeoController(AppDbContext db, SiteUrl siteUrl) : Controller
+public class SeoController(AppDbContext db, SiteUrl siteUrl, IOptions<CarDealer.Web.Models.DemoOptions> demo) : Controller
 {
     // GET /sitemap.xml - every page Google should know about.
     [HttpGet("/sitemap.xml")]
@@ -42,6 +43,9 @@ public class SeoController(AppDbContext db, SiteUrl siteUrl) : Controller
     [ResponseCache(Duration = 3600)]
     public IActionResult Robots()
     {
+        if (demo.Value.Enabled)
+            return Content("# Demo site: sample cars only, please don't index.\nUser-agent: *\nDisallow: /\n", "text/plain", Encoding.UTF8);
+
         var text = "User-agent: *\nDisallow: /admin\nDisallow: /contact/thanks\n\nSitemap: " + siteUrl.Base(Request) + "/sitemap.xml\n";
         return Content(text, "text/plain", Encoding.UTF8);
     }

@@ -57,3 +57,26 @@ public class SmtpOptions
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From);
 }
+
+/// <summary>"Demo" section: public demo site with a shared login and a nightly reset.</summary>
+public class DemoOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>Shown on the login page so visitors can try the admin.</summary>
+    public string AdminEmail { get; set; } = "demo@example.com";
+    public string AdminPassword { get; set; } = "try-the-demo-2026";
+
+    /// <summary>Hour of the day (UK time) when all demo data is put back to the sample stock.</summary>
+    public int ResetHour { get; set; } = 3;
+
+    /// <summary>Most cars visitors can have in the demo at once (stops abuse).</summary>
+    public int MaxCars { get; set; } = 40;
+
+    /// <summary>Next reset time after <paramref name="nowUk"/> (both in UK local time).</summary>
+    public static DateTime NextReset(DateTime nowUk, int hour)
+    {
+        var today = nowUk.Date.AddHours(Math.Clamp(hour, 0, 23));
+        return nowUk < today ? today : today.AddDays(1);
+    }
+}

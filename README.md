@@ -5,6 +5,8 @@
 Built with ASP.NET Core 10 and MySQL. Free and open source (MIT).
 
 > **Early release.** All the core features are in. Please report anything that doesn't work.
+>
+> **Live demo:** [traffordcars.com](https://traffordcars.com) - browse the sample cars and try the dealer admin (login shown on the login page; resets every night).
 
 ---
 
@@ -96,6 +98,9 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 | `Smtp:Host`, `Port`, `Username`, `Password`, `From` | `Smtp__Host` ... | Sending enquiry emails |
 | `Enquiries:RetentionMonths` | `Enquiries__RetentionMonths` | Delete enquiries older than this (default 12) |
 | `SampleData:Enabled` | `SampleData__Enabled` | Add sample cars to an empty database (always on when developing) |
+| `Demo:Enabled` | `Demo__Enabled` | Demo mode: banner, shared login, emails off, hidden from Google, nightly reset |
+| `Demo:AdminEmail`, `Demo:AdminPassword` | `Demo__AdminEmail` ... | The shared demo login shown on the login page |
+| `Demo:ResetHour`, `Demo:MaxCars` | `Demo__ResetHour` ... | Reset time (UK, default 3am) and car limit (default 40) |
 
 Everything except the database and dealer name is optional: features switch on when their settings are filled in.
 
@@ -144,7 +149,7 @@ car-dealer-website/
 - [x] SEO: page titles, structured data, sitemap
 - [x] CSV stock import and export
 - [x] Docker setup for one-command install
-- [ ] Demo site
+- [x] Demo site
 - [ ] Finance calculator
 - [ ] Part-exchange valuation form
 

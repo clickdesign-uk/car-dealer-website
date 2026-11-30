@@ -32,6 +32,8 @@ builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site")
 builder.Services.Configure<DvlaOptions>(builder.Configuration.GetSection("Dvla"));
 builder.Services.Configure<DvsaOptions>(builder.Configuration.GetSection("Dvsa"));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
+builder.Services.AddHostedService<DemoReset>();
 builder.Services.AddSingleton<PhotoStorage>();
 builder.Services.AddSingleton<SiteUrl>();
 builder.Services.AddSingleton<EmailSender>();
@@ -95,8 +97,11 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
     AdminSeeder.EnsureFirstAdmin(db, app.Configuration, app.Logger);
-    if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
-        SeedData.AddSampleCars(db);
+    var demo = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<DemoOptions>>().Value;
+    if (demo.Enabled)
+        DemoReset.EnsureDemoAdmin(db, demo);
+    if (demo.Enabled || app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
+        SeedData.AddSampleCars(db, scope.ServiceProvider.GetRequiredService<PhotoStorage>());
 
     // Privacy: don't keep buyers' messages for ever (default 12 months, set Enquiries:RetentionMonths).
     var months = app.Configuration.GetValue("Enquiries:RetentionMonths", 12);

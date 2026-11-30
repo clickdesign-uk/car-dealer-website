@@ -1,5 +1,6 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @inject CarDealer.Web.Services.SiteUrl SiteUrl
+@inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
 @{
     var dealer = DealerSettings.Value;
     var title = ViewData["Title"] is string t && t.Length > 0 ? t + " | " + dealer.Name : dealer.Name;
@@ -9,7 +10,7 @@
     var canonical = ViewData["Canonical"] as string ?? SiteUrl.Absolute(Context.Request, Context.Request.Path);
     var ogImage = ViewData["OgImage"] as string;
     var path = Context.Request.Path.Value ?? "/";
-    var noIndex = Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
+    var noIndex = DemoSettings.Value.Enabled || Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
     var isAuthed = User.Identity?.IsAuthenticated == true;
     var addressOneLine = string.IsNullOrWhiteSpace(dealer.Address) ? null : string.Join(", ", dealer.Address.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     bool On(string prefix) => prefix == "/" ? path == "/" : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
@@ -52,6 +53,7 @@
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="@ViewData["BodyClass"]">
+    <partial name="_DemoBanner" />
     <a href="#main" class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-dark" style="z-index:2000">Skip to content</a>
 
     @if (!string.IsNullOrWhiteSpace(dealer.Phone) || !string.IsNullOrWhiteSpace(dealer.Email) || addressOneLine is not null)

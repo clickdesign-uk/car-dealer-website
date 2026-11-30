@@ -5,6 +5,7 @@ using CarDealer.Web.Services.VehicleData;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
@@ -14,6 +15,7 @@ public class AdminCarsController(
     AppDbContext db,
     PhotoStorage photoStorage,
     VehicleLookupService vehicleLookup,
+    IOptions<DemoOptions> demo,
     ILogger<AdminCarsController> logger) : Controller
 {
     // Only these fields can be set from the add/edit form.
@@ -48,6 +50,8 @@ public class AdminCarsController(
     {
         Normalise(input);
         await CheckRegistrationIsFreeAsync(input, excludeId: null);
+        if (demo.Value.Enabled && await db.Cars.CountAsync() >= demo.Value.MaxCars)
+            ModelState.AddModelError(string.Empty, $"The demo allows up to {demo.Value.MaxCars} cars. Delete one to add another - everything resets tonight.");
         if (!ModelState.IsValid)
             return View(input);
 

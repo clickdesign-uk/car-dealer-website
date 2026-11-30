@@ -5,12 +5,13 @@ using CarDealer.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
 [Authorize]
 [Route("admin/import")]
-public class AdminImportController(AppDbContext db, ILogger<AdminImportController> logger) : Controller
+public class AdminImportController(AppDbContext db, IOptions<DemoOptions> demo, ILogger<AdminImportController> logger) : Controller
 {
     private const long MaxCsvBytes = 5 * 1024 * 1024;
 
@@ -62,6 +63,13 @@ public class AdminImportController(AppDbContext db, ILogger<AdminImportControlle
         var regs = good.Where(c => c.Registration is not null).Select(c => c.Registration!).Distinct().ToList();
         var existing = await db.Cars.Where(c => c.Registration != null && regs.Contains(c.Registration))
                                     .ToDictionaryAsync(c => c.Registration!);
+
+        var newCars = good.Count(c => c.Registration is null || !existing.ContainsKey(c.Registration));
+        if (demo.Value.Enabled && await db.Cars.CountAsync() + newCars > demo.Value.MaxCars)
+        {
+            TempData["Error"] = $"The demo allows up to {demo.Value.MaxCars} cars, so this import was cancelled. Try a smaller file.";
+            return RedirectToAction(nameof(Index));
+        }
 
         int added = 0, updated = 0;
         var now = DateTime.UtcNow;

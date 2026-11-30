@@ -7,12 +7,17 @@ using MimeKit;
 namespace CarDealer.Web.Services;
 
 /// <summary>Sends plain-text emails over SMTP. If SMTP isn't set up it logs and returns false.</summary>
-public class EmailSender(IOptions<SmtpOptions> smtp, ILogger<EmailSender> logger)
+public class EmailSender(IOptions<SmtpOptions> smtp, IOptions<DemoOptions> demo, ILogger<EmailSender> logger)
 {
     public bool IsConfigured => smtp.Value.IsConfigured;
 
     public async Task<bool> TrySendAsync(string to, string subject, string body, string? replyTo = null, CancellationToken ct = default)
     {
+        if (demo.Value.Enabled)
+        {
+            logger.LogInformation("Demo site: emails are switched off ({Subject})", subject);
+            return false;
+        }
         if (!IsConfigured)
         {
             logger.LogInformation("SMTP is not configured, so no email was sent ({Subject})", subject);
