@@ -1,4 +1,4 @@
-# Car Dealer Website
+# Car Dealer Website – for UK dealers and local car marketplaces
 
 **A ready-to-use website for UK independent car dealers.** Show your stock, let buyers search and enquire, and manage your cars from your phone on the forecourt.
 
@@ -38,8 +38,8 @@ Most car website templates are generic. This one is built for how UK dealers act
 The fastest way to try it: you only need [Docker](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-git clone https://github.com/clickdesign-uk/car-dealer-website.git
-cd car-dealer-website
+git clone https://github.com/clickdesign-uk/uk-car-dealer-website.git
+cd uk-car-dealer-website
 docker compose up --build
 ```
 
@@ -56,8 +56,8 @@ Open http://localhost:8080. Sample cars are added, and you can log in at `/admin
 ## Getting started
 
 ```bash
-git clone https://github.com/clickdesign-uk/car-dealer-website.git
-cd car-dealer-website/src/CarDealer.Web
+git clone https://github.com/clickdesign-uk/uk-car-dealer-website.git
+cd uk-car-dealer-website/src/CarDealer.Web
 
 # Set your database connection (stored outside the repo)
 dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Database=car_dealer;User ID=root;Password=yourpassword;"
@@ -155,7 +155,7 @@ contact details, email and API keys - is configuration, so you never need to for
 ## Project structure
 
 ```
-car-dealer-website/
+uk-car-dealer-website/
 ├── src/CarDealer.Web/      the website and admin
 │   ├── Controllers/        pages (public and /admin)
 │   ├── Services/           photos, CSV, email, SEO, DVLA/DVSA clients
