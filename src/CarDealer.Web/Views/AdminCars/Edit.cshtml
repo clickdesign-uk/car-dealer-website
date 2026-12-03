@@ -7,7 +7,7 @@
 
 @section Actions {
     <a asp-action="Index" class="btn btn-light appbar-back" aria-label="Back to cars"><i class="bi bi-arrow-left me-1"></i>Back</a>
-    @if (Model.Status is CarStatus.Available or CarStatus.Reserved or CarStatus.Sold)
+    @if (Model.IsActive && Model.Status is (CarStatus.Available or CarStatus.Reserved or CarStatus.Sold))
     {
         <a asp-controller="Cars" asp-action="Details" asp-route-id="@Model.Id" asp-route-slug="@Model.Slug"
            target="_blank" rel="noopener" class="btn btn-light" aria-label="View on website"><i class="bi bi-box-arrow-up-right me-1"></i>View on website</a>
@@ -36,19 +36,34 @@ else if (Model.Status == CarStatus.Pending)
 }
 
 <div class="a-card mb-4">
+    <div class="a-card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="fw-semibold text-ink">@(Model.IsActive ? "This listing is active" : "This listing is deactivated")</div>
+            <div class="small text-muted-2">@(Model.IsActive ? "Deactivate it to take it off the website without changing its status." : "It's hidden everywhere on the website.")</div>
+        </div>
+        <form method="post" asp-action="SetActive" asp-route-id="@Model.Id" class="m-0">
+            <input type="hidden" name="active" value="@(Model.IsActive ? "false" : "true")" />
+            <button class="btn @(Model.IsActive ? "btn-outline-secondary" : "btn-success")"><i class="bi @(Model.IsActive ? "bi-eye-slash" : "bi-eye") me-1"></i>@(Model.IsActive ? "Deactivate listing" : "Activate listing")</button>
+        </form>
+    </div>
+</div>
+
+<div class="a-card mb-4">
     <div class="a-card-header">
         <h2><i class="bi bi-images text-primary me-2"></i>Photos <span class="text-muted-2 fw-normal small">(@photos.Count / @PhotoStorage.MaxPhotosPerCar)</span></h2>
-        <span class="small text-muted-2">The first photo is the main one. Photos are resized and their location data removed.</span>
+        <span class="small text-muted-2">The first photo is the main one. @(photos.Count > 1 ? "Drag photos to change the order. " : "")Photos are resized and their location data removed.</span>
     </div>
     <div class="a-card-body">
         @if (photos.Count > 0)
         {
-            <div class="img-grid mb-3">
+            <div class="img-grid photo-sortable mb-3" data-photo-grid
+                 data-reorder-url="@Url.Action("ReorderPhotos", new { id = Model.Id })" data-reorder-enabled="@(photos.Count > 1 ? "true" : "false")"
+                 data-reorder-handle="none" data-reorder-saved="Photo order saved.">
                 @for (var i = 0; i < photos.Count; i++)
                 {
                     var photo = photos[i];
-                    <div class="img-tile @(i == 0 ? "primary" : "")" style="cursor:default">
-                        <img src="@photo.Url" alt="Photo @(i + 1)" loading="lazy" />
+                    <div class="img-tile @(i == 0 ? "primary" : "")" data-id="@photo.Id">
+                        <img src="@photo.Url" alt="Photo @(i + 1)" loading="lazy" draggable="false" />
                         @if (i == 0)
                         {
                             <span class="img-badge"><i class="bi bi-star-fill me-1"></i>Main</span>
@@ -62,7 +77,7 @@ else if (Model.Status == CarStatus.Pending)
                                 </form>
                             }
                             <form method="post" asp-action="DeletePhoto" asp-route-id="@Model.Id" asp-route-photoId="@photo.Id" class="m-0"
-                                  onsubmit="return confirm('Delete this photo?')">
+                                  data-confirm="The photo is removed from this car. This cannot be undone." data-confirm-title="Delete this photo?" data-confirm-ok="Delete photo" data-confirm-style="danger">
                                 <button type="submit" class="btn btn-danger" title="Delete photo" aria-label="Delete photo @(i + 1)" data-no-loading="1"><i class="bi bi-trash"></i></button>
                             </form>
                         </div>
@@ -76,11 +91,12 @@ else if (Model.Status == CarStatus.Pending)
             <form method="post" enctype="multipart/form-data" asp-action="UploadPhotos" asp-route-id="@Model.Id" id="uploadForm">
                 <label class="dropzone d-block mb-0" for="photoFiles">
                     <i class="bi bi-cloud-arrow-up"></i>
-                    <div class="fw-semibold text-ink mt-2">Tap to choose photos</div>
-                    <div class="small text-muted-2">JPEG, PNG or WebP, up to 10 MB each. You can pick several at once.</div>
+                    <div class="fw-semibold text-ink mt-2">Tap to choose photos, or drop them here</div>
+                    <div class="small text-muted-2">JPEG, PNG or WebP, up to 10 MB each. You can pick several at once, then drag them into order before uploading.</div>
                     <div class="small fw-semibold text-primary mt-2" id="photoChosen"></div>
                 </label>
                 <input type="file" name="files" id="photoFiles" multiple accept="image/jpeg,image/png,image/webp" class="visually-hidden" />
+                <div class="img-grid mt-3" id="photoStage" hidden aria-label="Photos ready to upload"></div>
                 <button type="submit" class="btn btn-primary mt-3" id="uploadButton" data-loading-text="Uploading..." disabled><i class="bi bi-upload me-1"></i>Upload photos</button>
             </form>
         }
@@ -95,40 +111,38 @@ else if (Model.Status == CarStatus.Pending)
         </div>
         <div class="a-card-body">
             <partial name="_CarForm" model="Model" />
+            <div class="small text-muted-2 mt-3">
+                <i class="bi bi-clock-history me-1"></i>Added @Model.CreatedAt.UkDate(withTime: true)@(Model.CreatedBy is null ? "" : " by " + Model.CreatedBy)
+                · last changed @Model.UpdatedAt.UkDate(withTime: true)@(Model.UpdatedBy is null ? "" : " by " + Model.UpdatedBy)
+            </div>
             <div class="sticky-save">
-                <span class="small text-muted-2">Last updated @Model.UpdatedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</span>
+                <span class="small text-muted-2">Last updated @Model.UpdatedAt.UkDate(withTime: true)</span>
                 <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save changes</button>
             </div>
         </div>
     </div>
 </form>
 
-<div class="a-card border-danger-subtle">
-    <div class="a-card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-            <div class="fw-semibold text-ink">Delete this car</div>
-            <div class="small text-muted-2">Removes the car and all its photos. Tip: mark it as sold instead to keep a record.</div>
+@if (ViewData["IsAdmin"] is true)
+{
+    <div class="a-card border-danger-subtle">
+        <div class="a-card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="fw-semibold text-ink">Delete this car</div>
+                <div class="small text-muted-2">Removes the car and all its photos. Tip: mark it as sold instead to keep a record.</div>
+            </div>
+            <form method="post" asp-action="Delete" asp-route-id="@Model.Id" class="m-0"
+                  data-confirm="The car and all its photos are deleted. This cannot be undone." data-confirm-title="Delete @Model.Title?" data-confirm-ok="Delete car" data-confirm-style="danger">
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete car</button>
+            </form>
         </div>
-        <form method="post" asp-action="Delete" asp-route-id="@Model.Id" class="m-0"
-              onsubmit="return confirm('Delete this car and all its photos? This cannot be undone.')">
-            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete car</button>
-        </form>
     </div>
-</div>
+}
+else
+{
+    <p class="small text-muted-2 mb-0"><i class="bi bi-info-circle me-1"></i>Only administrators can delete cars. To take a car off the website, set its status to Draft or Sold.</p>
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        (function () {
-            const input = document.getElementById('photoFiles');
-            const button = document.getElementById('uploadButton');
-            const chosen = document.getElementById('photoChosen');
-            if (!input) return;
-            input.addEventListener('change', () => {
-                const n = input.files.length;
-                button.disabled = n === 0;
-                chosen.textContent = n === 0 ? '' : (n === 1 ? input.files[0].name : n + ' photos chosen');
-            });
-        })();
-    </script>
 }

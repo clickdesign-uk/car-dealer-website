@@ -1,0 +1,69 @@
+@model DealerOptions
+@inject Branding Branding
+@{
+    var photo = Branding.ImageUrl(SiteImage.About);
+    var heading = Model.AboutTitle ?? $"About {Model.Name}";
+    ViewData["Title"] = heading;
+    ViewData["Description"] = Model.AboutParagraphs.FirstOrDefault() is { } first && first.Length > 160 ? first[..157] + "..." : Model.AboutParagraphs.FirstOrDefault();
+}
+<section class="page-header">
+    <div class="container">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-2">
+                <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Home</a></li>
+                <li class="breadcrumb-item active" aria-current="page">About</li>
+            </ol>
+        </nav>
+        <h1 class="mb-1">@heading</h1>
+        @if (!string.IsNullOrWhiteSpace(Model.Tagline))
+        {
+            <p class="mb-0 opacity-75">@Model.Tagline</p>
+        }
+    </div>
+</section>
+<div class="container py-5">
+    <div class="row g-4 g-lg-5 align-items-start">
+        <div class="col-lg-7 about-text">
+            <div class="section-eyebrow">Our story</div>
+            @foreach (var p in Model.AboutParagraphs)
+            {
+                <p style="white-space:pre-line">@p</p>
+            }
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a asp-controller="Cars" asp-action="Index" class="btn btn-primary"><i class="bi bi-search me-2"></i>Browse our cars</a>
+                <a asp-controller="Contact" asp-action="Index" class="btn btn-light">Get in touch</a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            @if (photo is not null)
+            {
+                <img src="@photo" alt="@Model.Name" class="w-100 rounded-4 mb-3" style="aspect-ratio:4/3;object-fit:cover" />
+            }
+            <div class="row g-3">
+                @foreach (var h in Model.Highlights)
+                {
+                    <div class="col-6"><div class="why-card h-100"><div class="why-icon"><i class="bi @h.Icon"></i></div><h3>@h.Title</h3><p class="mb-0 small text-muted-2">@h.Text</p></div></div>
+                }
+            </div>
+            @if (Model.AddressLines.Count > 0 || Model.HoursLines.Count > 0)
+            {
+                <div class="content-card mt-3">
+                    @if (Model.AddressLines.Count > 0)
+                    {
+                        <h3 class="h6"><i class="bi bi-geo-alt me-1 text-primary"></i>Find us</h3>
+                        <p class="small mb-2">@foreach (var line in Model.AddressLines) { @line<br /> }</p>
+                        @if (Model.DirectionsUrl is not null)
+                        {
+                            <a href="@Model.DirectionsUrl" target="_blank" rel="noopener" class="small fw-semibold">Get directions <i class="bi bi-arrow-right"></i></a>
+                        }
+                    }
+                    @if (Model.HoursLines.Count > 0)
+                    {
+                        <h3 class="h6 mt-3"><i class="bi bi-clock me-1 text-primary"></i>Opening hours</h3>
+                        <p class="small mb-0">@foreach (var line in Model.HoursLines) { @line<br /> }</p>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

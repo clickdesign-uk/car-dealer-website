@@ -33,10 +33,18 @@ public class CarsController(AppDbContext db, MotHistoryClient motHistory, ILogge
             .OrderBy(m => m)
             .ToListAsync();
 
+        var listed = CarQuery.Listed(db.Cars.AsNoTracking());
+        var models = string.IsNullOrWhiteSpace(search.Make) ? new List<string>()
+            : await listed.Where(c => c.Make == search.Make).Select(c => c.Model).Distinct().OrderBy(m => m).ToListAsync();
+        var variants = string.IsNullOrWhiteSpace(search.Make) || string.IsNullOrWhiteSpace(search.Model) ? new List<string>()
+            : await listed.Where(c => c.Make == search.Make && c.Model == search.Model && c.Variant != null)
+                .Select(c => c.Variant!).Distinct().OrderBy(v => v).ToListAsync();
+        var colours = await listed.Where(c => c.Colour != null).Select(c => c.Colour!).Distinct().OrderBy(c => c).ToListAsync();
+
         // Marketplace: dealers with cars listed, for the "Dealer" filter.
         ViewData["Dealers"] = await db.Sellers.AsNoTracking()
             .Where(x => x.Type == SellerType.Dealer && x.Status == SellerStatus.Approved &&
-                        x.Cars.Any(c => c.Status == CarStatus.Available || c.Status == CarStatus.Reserved))
+                        x.Cars.Any(c => c.IsActive && (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved)))
             .OrderBy(x => x.Name)
             .Select(x => new KeyValuePair<string, string>(x.Slug, x.Name))
             .ToListAsync();
@@ -46,22 +54,30 @@ public class CarsController(AppDbContext db, MotHistoryClient motHistory, ILogge
             Search = search,
             Cars = cars,
             Makes = makes,
+            Models = models,
+            Variants = variants,
+            Colours = colours,
             Total = total,
             PageSize = PageSize,
         });
     }
+
+    // GET /cars/models?make=Ford  ->  models in stock, for the home page search
+    [HttpGet("models")]
+    public async Task<IActionResult> Models(string? make) =>
+        Json(await CarQuery.Listed(db.Cars.AsNoTracking()).Where(c => c.Make == make).Select(c => c.Model).Distinct().OrderBy(m => m).ToListAsync());
 
     // GET /cars/12/2019-ford-fiesta-1-0-ecoboost-titanium
     [HttpGet("{id:int}/{slug?}")]
     public async Task<IActionResult> Details(int id, string? slug)
     {
         // Sold cars stay viewable (with a "sold" note) so old links still work.
-        var car = await db.Cars.AsNoTracking()
+        var car = await CarQuery.Viewable(db.Cars.AsNoTracking())
             .Include(c => c.Photos)
             .Include(c => c.Seller)
-            .FirstOrDefaultAsync(c => c.Id == id &&
-                (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved || c.Status == CarStatus.Sold) &&
-                (c.SellerId == null || c.Seller!.Status == SellerStatus.Approved));
+            .Include(c => c.Features).ThenInclude(f => f.Feature)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(c => c.Id == id);
 
         if (car is null)
             return NotFound();

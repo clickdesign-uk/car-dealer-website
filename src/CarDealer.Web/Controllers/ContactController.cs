@@ -15,6 +15,7 @@ public class ContactController(
     EmailSender email,
     SiteUrl siteUrl,
     IOptions<DealerOptions> dealer,
+    CurrentCustomer customer,
     ILogger<ContactController> logger) : Controller
 {
     // GET /contact  or  /contact?carId=5
@@ -65,6 +66,8 @@ public class ContactController(
             Email = form.Email.Trim(),
             Phone = string.IsNullOrWhiteSpace(form.Phone) ? null : form.Phone.Trim(),
             Message = form.Message.Trim(),
+            // Signed in to a customer account: the enquiry shows under "My enquiries".
+            CustomerId = await customer.IdAsync(),
         };
         db.Enquiries.Add(enquiry);
         await db.SaveChangesAsync(ct);
@@ -85,9 +88,7 @@ public class ContactController(
     public IActionResult Thanks() => View();
 
     private Task<Car?> FindListedCarAsync(int id) =>
-        db.Cars.AsNoTracking().Include(c => c.Seller).FirstOrDefaultAsync(c => c.Id == id &&
-            (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved || c.Status == CarStatus.Sold) &&
-            (c.SellerId == null || c.Seller!.Status == SellerStatus.Approved));
+        CarQuery.Viewable(db.Cars.AsNoTracking()).Include(c => c.Seller).FirstOrDefaultAsync(c => c.Id == id);
 
     private string BuildEmail(Enquiry e, Car? car)
     {

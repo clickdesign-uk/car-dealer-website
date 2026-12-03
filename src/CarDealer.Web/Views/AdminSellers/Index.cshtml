@@ -35,7 +35,7 @@
         <div class="table-responsive">
             <table class="table a-table stack-sm">
                 <thead>
-                    <tr><th>Seller</th><th>Cars live</th><th>Commission</th><th>Status</th><th class="text-end">Actions</th></tr>
+                    <tr><th>Seller</th><th>Cars live</th><th>Commission</th><th>Created</th><th>Status</th><th class="text-end">Actions</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var row in Model)
@@ -64,6 +64,7 @@
                                 <span class="small text-muted-2">of @row.AllCars</span>
                             </td>
                             <td data-label="Commission">@(x.CommissionPercent > 0 ? x.CommissionPercent.ToString("0.##") + "%" : "None")</td>
+                            <td data-label="Created" class="small text-nowrap">@x.CreatedAt.UkDate()</td>
                             <td data-label="Status"><span class="badge @badge">@x.Status.DisplayName()</span></td>
                             <td class="cell-actions">
                                 <div class="table-actions">

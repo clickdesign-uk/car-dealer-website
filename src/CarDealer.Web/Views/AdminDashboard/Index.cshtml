@@ -1,0 +1,181 @@
+@model CarDealer.Web.Controllers.DashboardData
+@inject CurrentUser Me
+@{
+    // Sales figures (sales value, sales chart) are for administrators only; staff never receive them.
+    var showSales = Me.IsAdmin;
+    var chartJson = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        addedMonthly = Model.AddedMonthly,
+        soldMonthly = showSales ? Model.SoldMonthly : null,
+        revenueMonthly = showSales ? Model.ValueMonthly : null,
+        byFuel = Model.ByFuel,
+        byBody = Model.ByBody,
+        enquiryByStatus = Model.EnquiryByStatus
+    }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    var kpis = new List<(string Label, string Value, string Icon, string Css, string Url)>
+    {
+        ("In stock", Model.InStock.ToString("N0"), "bi-car-front", "ic-slate", "/admin/cars"),
+        ("Available", Model.Available.ToString("N0"), "bi-check2-circle", "ic-green", "/admin/cars?status=Available"),
+        ("Reserved", Model.Reserved.ToString("N0"), "bi-bookmark-check", "ic-purple", "/admin/cars?status=Reserved"),
+        ("Sold", Model.Sold.ToString("N0"), "bi-bag-check", "ic-red", "/admin/cars?status=Sold"),
+        ("Sold this month", Model.SoldThisMonth.ToString("N0"), "bi-calendar-check", "ic-teal", "/admin/cars?status=Sold"),
+        ("Not on website", Model.NotLive.ToString("N0"), "bi-eye-slash", "ic-amber", "/admin/cars?status=Draft"),
+        ("Enquiries", Model.TotalEnquiries.ToString("N0"), "bi-chat-left-text", "ic-blue", "/admin/enquiries"),
+        ("To reply to", Model.NewEnquiries.ToString("N0"), "bi-hourglass-split", "ic-amber", "/admin/enquiries?status=New"),
+    };
+    if (Model.Customers is int customers)
+        kpis.Insert(6, ("Customers", customers.ToString("N0"), "bi-people", "ic-purple", "/admin/customers"));
+}
+@section Actions {
+    <a asp-controller="AdminCars" asp-action="Create" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add car</a>
+}
+
+<div class="row g-3 mb-4">
+    @foreach (var k in kpis)
+    {
+        <div class="col-6 col-md-4 col-xl-3">
+            <a href="@k.Url" class="kpi">
+                <div class="kpi-icon @k.Css"><i class="bi @k.Icon"></i></div>
+                <div><div class="kpi-value">@k.Value</div><div class="kpi-label">@k.Label</div></div>
+            </a>
+        </div>
+    }
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="@(showSales ? "col-md-6" : "col-12")">
+        <div class="a-card a-card-body d-flex justify-content-between align-items-center">
+            <div><div class="kpi-label">Stock value (asking prices)</div><div class="kpi-value">@Model.StockValue.Money()</div></div>
+            <div class="kpi-icon ic-blue"><i class="bi bi-cash-stack"></i></div>
+        </div>
+    </div>
+    @if (showSales)
+    {
+        <div class="col-md-6">
+            <div class="a-card a-card-body d-flex justify-content-between align-items-center">
+                <div><div class="kpi-label">Total sales value</div><div class="kpi-value">@Model.SalesValue.Money()</div></div>
+                <div class="kpi-icon ic-green"><i class="bi bi-graph-up-arrow"></i></div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="row g-3 mb-4">
+    @if (showSales)
+    {
+        <div class="col-xl-7">
+            <div class="a-card h-100">
+                <div class="a-card-header"><h2>Sales overview <small class="text-muted-2 fw-normal">last 12 months</small></h2></div>
+                <div class="a-card-body"><div class="chart-box"><canvas id="chartSales" aria-label="Sales overview chart" role="img"></canvas></div></div>
+            </div>
+        </div>
+    }
+    <div class="@(showSales ? "col-xl-5" : "col-12")">
+        <div class="a-card h-100">
+            <div class="a-card-header"><h2>Cars added each month</h2></div>
+            <div class="a-card-body"><div class="chart-box"><canvas id="chartAdded" aria-label="Cars added per month" role="img"></canvas></div></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-4">
+        <div class="a-card h-100">
+            <div class="a-card-header"><h2>Stock by fuel</h2></div>
+            <div class="a-card-body"><div class="chart-box"><canvas id="chartFuel" aria-label="Stock by fuel type" role="img"></canvas></div></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-4">
+        <div class="a-card h-100">
+            <div class="a-card-header"><h2>Stock by body type</h2></div>
+            <div class="a-card-body"><div class="chart-box"><canvas id="chartBody" aria-label="Stock by body type" role="img"></canvas></div></div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="a-card h-100">
+            <div class="a-card-header"><h2>Enquiries by status</h2></div>
+            <div class="a-card-body"><div class="chart-box"><canvas id="chartEnquiries" aria-label="Enquiries by status" role="img"></canvas></div></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-6">
+        <div class="a-card h-100">
+            <div class="a-card-header"><h2>Recently added</h2><a asp-controller="AdminCars" asp-action="Index" asp-route-sort="newest" class="small fw-semibold">View all</a></div>
+            <div class="table-responsive">
+                <table class="table a-table">
+                    <thead><tr><th>Car</th><th>Price</th><th>Added</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.RecentlyAdded)
+                        {
+                            var photo = c.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
+                            <tr>
+                                <td><div class="d-flex align-items-center gap-2"><img src="@(photo?.Url ?? "/images/no-photo.svg")" class="thumb thumb-sm" alt="" loading="lazy" /><a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@c.Id" class="fw-semibold text-ink">@c.Title</a></div></td>
+                                <td class="text-nowrap">@c.PriceText</td>
+                                <td class="text-nowrap small text-muted-2">@c.CreatedAt.TimeAgo()</td>
+                            </tr>
+                        }
+                        @if (Model.RecentlyAdded.Count == 0)
+                        {
+                            <tr class="empty-row"><td colspan="3">No cars yet. <a asp-controller="AdminCars" asp-action="Create">Add your first car</a>.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="a-card h-100">
+            <div class="a-card-header"><h2>Recently sold</h2><a asp-controller="AdminCars" asp-action="Index" asp-route-status="Sold" class="small fw-semibold">View all</a></div>
+            <div class="table-responsive">
+                <table class="table a-table">
+                    <thead><tr><th>Car</th><th>@(showSales ? "Sold for" : "Price")</th><th>Sold</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.RecentlySold)
+                        {
+                            var photo = c.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
+                            <tr>
+                                <td><div class="d-flex align-items-center gap-2"><img src="@(photo?.Url ?? "/images/no-photo.svg")" class="thumb thumb-sm" alt="" loading="lazy" /><a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@c.Id" class="fw-semibold text-ink">@c.Title</a></div></td>
+                                <td class="text-nowrap">@(showSales ? (c.SoldPrice ?? c.Price).Money() : c.PriceText)</td>
+                                <td class="text-nowrap small text-muted-2">@(c.SoldAt?.UkDate() ?? "")</td>
+                            </tr>
+                        }
+                        @if (Model.RecentlySold.Count == 0)
+                        {
+                            <tr class="empty-row"><td colspan="3">No sales recorded yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="a-card">
+            <div class="a-card-header"><h2>Latest enquiries</h2><a asp-controller="AdminEnquiries" asp-action="Index" class="small fw-semibold">View all</a></div>
+            <div class="table-responsive">
+                <table class="table a-table">
+                    <thead><tr><th>Buyer</th><th>Car</th><th>Status</th><th>Received</th><th class="text-end">Actions</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in Model.RecentEnquiries)
+                        {
+                            <tr>
+                                <td><div class="fw-semibold text-ink">@e.Name</div><div class="small text-muted-2 text-break">@e.Email</div></td>
+                                <td>@(e.CarTitle ?? "General enquiry")</td>
+                                <td><span class="badge @e.Status.Badge()">@e.Status.DisplayName()</span></td>
+                                <td class="small text-muted-2">@e.CreatedAt.TimeAgo()</td>
+                                <td class="cell-actions"><div class="table-actions"><a asp-controller="AdminEnquiries" asp-action="Details" asp-route-id="@e.Id" class="btn btn-sm btn-light">Open</a></div></td>
+                            </tr>
+                        }
+                        @if (Model.RecentEnquiries.Count == 0)
+                        {
+                            <tr class="empty-row"><td colspan="5">No enquiries yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="dashboard-data">@Html.Raw(chartJson.Replace("</", "<\\/"))</script>
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+}

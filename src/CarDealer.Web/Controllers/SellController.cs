@@ -2,7 +2,7 @@ using CarDealer.Web.Data;
 using CarDealer.Web.Models;
 using CarDealer.Web.Services;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -16,6 +16,8 @@ public class SellController(
     SiteUrl siteUrl,
     IOptions<MarketplaceOptions> marketplace,
     IOptions<DealerOptions> dealer,
+    UserManager<ApplicationUser> users,
+    SignInManager<ApplicationUser> signIn,
     ILogger<SellController> logger) : Controller
 {
     // GET /sell - how it works, then sign up
@@ -59,7 +61,7 @@ public class SellController(
         // Private sellers can start straight away (each advert is checked); dealers wait for approval.
         var status = type == SellerType.Private ? SellerStatus.Approved : SellerStatus.Pending;
         var commission = type == SellerType.Private ? o.PrivateCommissionPercent : o.DealerCommissionPercent;
-        var created = await SellerAccounts.CreateAsync(db, type, status, form.Name, form.Email, form.Password,
+        var created = await SellerAccounts.CreateAsync(db, users, type, status, form.Name, form.Email, form.Password,
             form.Phone, form.Postcode, type == SellerType.Dealer ? form.Address : null,
             type == SellerType.Dealer ? form.Website : null, commission);
         if (created is null)
@@ -78,7 +80,7 @@ public class SellController(
                 $"Review it here: {siteUrl.Absolute(Request, $"/admin/sellers/{seller.Id}")}\n", replyTo: seller.Email);
         }
 
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AdminSession.CreatePrincipal(login));
+        await signIn.SignInAsync(login, isPersistent: false);
         TempData["Message"] = type == SellerType.Private
             ? "Welcome! Start with your registration and press \"Look up\" - we'll fill in most of the details."
             : "Thanks for applying! Add your cars and details now - they'll go live as soon as we approve your account.";

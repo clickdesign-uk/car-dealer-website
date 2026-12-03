@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
-public class SeoController(AppDbContext db, SiteUrl siteUrl, IOptions<CarDealer.Web.Models.DemoOptions> demo) : Controller
+public class SeoController(AppDbContext db, SiteUrl siteUrl, IOptions<CarDealer.Core.Models.DemoOptions> demo) : Controller
 {
     // GET /sitemap.xml - every page Google should know about.
     [HttpGet("/sitemap.xml")]
@@ -30,7 +30,7 @@ public class SeoController(AppDbContext db, SiteUrl siteUrl, IOptions<CarDealer.
         var urls = new List<XElement> { MakeUrl("/"), MakeUrl("/cars"), MakeUrl("/contact") };
         foreach (var c in cars)
         {
-            var slug = new Models.Car { Year = c.Year, Make = c.Make, Model = c.Model, Variant = c.Variant }.Slug;
+            var slug = new Car { Year = c.Year, Make = c.Make, Model = c.Model, Variant = c.Variant }.Slug;
             urls.Add(MakeUrl($"/cars/{c.Id}/{slug}", c.UpdatedAt));
         }
 

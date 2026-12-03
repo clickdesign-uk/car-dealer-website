@@ -20,9 +20,9 @@ public class DealersController(AppDbContext db, IOptions<MarketplaceOptions> mar
 
         var dealers = await db.Sellers.AsNoTracking()
             .Where(s => s.Type == SellerType.Dealer && s.Status == SellerStatus.Approved)
-            .OrderByDescending(s => s.Cars.Count(c => c.Status == CarStatus.Available || c.Status == CarStatus.Reserved))
+            .OrderByDescending(s => s.Cars.Count(c => c.IsActive && (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved)))
             .ThenBy(s => s.Name)
-            .Select(s => new DealerCard(s, s.Cars.Count(c => c.Status == CarStatus.Available || c.Status == CarStatus.Reserved)))
+            .Select(s => new DealerCard(s, s.Cars.Count(c => c.IsActive && (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved))))
             .ToListAsync();
         return View(dealers);
     }

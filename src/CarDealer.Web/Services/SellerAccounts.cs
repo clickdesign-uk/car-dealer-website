@@ -1,5 +1,4 @@
-using CarDealer.Web.Data;
-using CarDealer.Web.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace CarDealer.Web.Services;
@@ -21,13 +20,16 @@ public static class SellerAccounts
         return slug;
     }
 
-    /// <summary>Adds a seller and a login for them. Returns null if the email already has a login.</summary>
-    public static async Task<(Seller Seller, AdminUser Login)?> CreateAsync(
-        AppDbContext db, SellerType type, SellerStatus status, string name, string email, string password,
+    /// <summary>
+    /// Adds a seller and an administrator login for them (they can add their own staff later).
+    /// Returns null if the email already has a login, or the password isn't accepted.
+    /// </summary>
+    public static async Task<(Seller Seller, ApplicationUser Login)?> CreateAsync(
+        AppDbContext db, UserManager<ApplicationUser> users, SellerType type, SellerStatus status, string name, string email, string password,
         string? phone, string? postcode, string? address, string? website, decimal commissionPercent)
     {
         email = email.Trim().ToLowerInvariant();
-        if (await db.AdminUsers.AnyAsync(u => u.Email == email))
+        if (await users.FindByEmailAsync(email) is not null)
             return null;
 
         var seller = new Seller
@@ -46,12 +48,21 @@ public static class SellerAccounts
             ApprovedAt = status == SellerStatus.Approved ? DateTime.UtcNow : null,
         };
         db.Sellers.Add(seller);
-
-        var login = new AdminUser { Email = email, Seller = seller };
-        AdminSession.SetPassword(login, password);
-        db.AdminUsers.Add(login);
-
         await db.SaveChangesAsync();
+
+        var login = new ApplicationUser
+        {
+            UserName = email, Email = email, EmailConfirmed = true, FullName = name.Trim(),
+            PhoneNumber = Blank(phone), SellerId = seller.Id,
+        };
+        var created = await users.CreateAsync(login, password);
+        if (!created.Succeeded)
+        {
+            db.Sellers.Remove(seller);
+            await db.SaveChangesAsync();
+            return null;
+        }
+        await users.AddToRoleAsync(login, AppRoles.Admin);
         return (seller, login);
     }
 

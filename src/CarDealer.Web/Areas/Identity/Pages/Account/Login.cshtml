@@ -1,0 +1,100 @@
+﻿@page
+@model LoginModel
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
+@inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
+@{
+    var dealer = DealerSettings.Value;
+    var demo = DemoSettings.Value;
+    var market = MarketSettings.Value;
+    ViewData["Title"] = Model.ForAdmin ? (market.Enabled ? "Seller sign in" : "Dealer login") : "Sign in";
+    ViewData["NoIndex"] = true;
+    if (demo.Enabled && Model.ForAdmin && string.IsNullOrEmpty(Model.Input?.Email))
+    {
+        Model.Input = new LoginModel.InputModel { Email = demo.AdminEmail };
+    }
+}
+
+<div class="auth-wrap">
+    <div class="container">
+        <div class="auth-card mx-auto" style="max-width:940px">
+            <div class="row g-0">
+                <div class="col-md-5 auth-side d-none d-md-flex flex-column justify-content-between">
+                    <div class="position-relative" style="z-index:1">
+                        <span class="brand-mark mb-4"><i class="bi bi-car-front-fill"></i></span>
+                        @if (Model.ForAdmin)
+                        {
+                            <h2 class="h3">@dealer.Name</h2>
+                            <p class="mb-0">@(market.Enabled ? "Manage your adverts, photos and enquiries from any device." : "Dealer admin: manage your stock, photos and enquiries from any device.")</p>
+                        }
+                        else
+                        {
+                            <h2 class="h3">Welcome back</h2>
+                            <p class="mb-0">Sign in to see your saved cars and every enquiry you've sent us.</p>
+                        }
+                    </div>
+                    <ul class="list-unstyled small mb-0 d-grid gap-2 position-relative" style="z-index:1">
+                        @if (Model.ForAdmin)
+                        {
+                            <li><i class="bi bi-check2-circle me-2 text-success"></i>Add a car by number plate</li>
+                            <li><i class="bi bi-check2-circle me-2 text-success"></i>Upload photos from your phone</li>
+                            <li><i class="bi bi-check2-circle me-2 text-success"></i>Reply to buyers quickly</li>
+                        }
+                        else
+                        {
+                            <li><i class="bi bi-heart-fill text-danger me-2"></i>Save cars you like</li>
+                            <li><i class="bi bi-chat-left-text-fill me-2"></i>See your enquiry history</li>
+                            <li><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Enquiry forms filled in for you</li>
+                        }
+                    </ul>
+                </div>
+                <div class="col-md-7 p-4 p-lg-5">
+                    <h1 class="h3 mb-1">@ViewData["Title"]</h1>
+                    <p class="text-muted-2 mb-4">@(Model.ForAdmin ? "Staff only. Customers can sign in here too." : $"to your {dealer.Name} account")</p>
+
+                    @if (demo.Enabled && Model.ForAdmin)
+                    {
+                        <div class="alert alert-warning small">
+                            <strong><i class="bi bi-magic me-1"></i>Try the demo admin</strong><br />
+                            Email: <code>@demo.AdminEmail</code><br />
+                            Password: <code>@demo.AdminPassword</code><br />
+                            Add cars, upload photos and look up number plates. Everything resets every night.
+                        </div>
+                    }
+
+                    <form id="account" method="post" asp-route-returnUrl="@Model.ReturnUrl" novalidate>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+                        <div class="mb-3">
+                            <label asp-for="Input.Email" class="form-label">Email</label>
+                            <input asp-for="Input.Email" class="form-control form-control-lg" autocomplete="username" aria-required="true" placeholder="name@example.com" autofocus />
+                            <span asp-validation-for="Input.Email" class="text-danger"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Input.Password" class="form-label">Password</label>
+                            <input asp-for="Input.Password" class="form-control form-control-lg" autocomplete="current-password" aria-required="true" />
+                            <span asp-validation-for="Input.Password" class="text-danger"></span>
+                        </div>
+                        <div class="form-check mb-4">
+                            <input class="form-check-input" asp-for="Input.RememberMe" />
+                            <label asp-for="Input.RememberMe" class="form-check-label"></label>
+                        </div>
+                        <button id="login-submit" type="submit" class="btn btn-primary btn-lg w-100" data-loading-text="Signing in...">Sign in</button>
+                    </form>
+                    @if (!Model.ForAdmin)
+                    {
+                        <p class="text-center mt-4 mb-1 small">New here? <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold">Create an account</a></p>
+                    }
+                    <p class="text-center mb-0 small text-muted-2 @(Model.ForAdmin ? "mt-4" : "")">Forgotten your password? @(Model.ForAdmin ? "Ask an administrator to set a new one." : "") @if (!Model.ForAdmin) { <a asp-controller="Contact" asp-action="Index" asp-area="">Contact us</a> <text>and we'll help.</text> }</p>
+                    @if (!Model.ForAdmin)
+                    {
+                        <p class="text-center mt-3 mb-0 small"><a href="/Identity/Account/Login?ReturnUrl=%2Fadmin" class="text-muted-2"><i class="bi bi-shield-lock me-1"></i>Staff login</a></p>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,18 @@
+@model string
+@* Every validation problem in one box at the top. Model = only fields starting with this ("" = all).
+   Inside a form, jquery.validate also fills it in the browser; on admin pages admin.js does. *@
+@{
+    var errors = Context.Request.Method == "POST"
+        ? ViewData.ModelState.Where(f => f.Key.StartsWith(Model, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(f => f.Value!.Errors.Select(e => e.ErrorMessage)).Where(m => m.Length > 0).Distinct().ToList()
+        : [];
+}
+<div class="alert alert-danger @(errors.Count > 0 ? "validation-summary-errors" : "validation-summary-valid")" role="alert" data-valmsg-summary="true">
+    <strong><i class="bi bi-exclamation-octagon-fill me-2"></i>Please check the following:</strong>
+    <ul class="mb-0 mt-1">
+        @foreach (var e in errors)
+        {
+            <li>@e</li>
+        }
+    </ul>
+</div>

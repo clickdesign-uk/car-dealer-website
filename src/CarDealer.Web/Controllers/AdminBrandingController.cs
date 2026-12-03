@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
-[Authorize, OwnerOnly]
+[Authorize(Roles = AppRoles.AdminOrStaff), AdminOnly(OwnerOnly = true)]
 [Route("admin/branding")]
 public class AdminBrandingController(Branding branding, IOptions<DemoOptions> demo, ILogger<AdminBrandingController> logger) : Controller
 {
@@ -39,6 +39,45 @@ public class AdminBrandingController(Branding branding, IOptions<DemoOptions> de
         }
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost("image/{image}")]
+    [RequestSizeLimit(Branding.MaxImageBytes + 100_000)]
+    public async Task<IActionResult> UploadImage(SiteImage image, IFormFile? file, CancellationToken ct)
+    {
+        if (demo.Value.Enabled)
+            TempData["Error"] = "Photos of the website can't be changed on the demo site.";
+        else if (file is null)
+            TempData["Error"] = "Choose an image file first.";
+        else
+        {
+            try
+            {
+                await branding.SaveImageAsync(image, file, ct);
+                TempData["Message"] = "Photo updated.";
+            }
+            catch (PhotoRejectedException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+        }
+        return BackFrom(image);
+    }
+
+    [HttpPost("image/{image}/delete")]
+    public IActionResult DeleteImage(SiteImage image)
+    {
+        if (demo.Value.Enabled)
+            TempData["Error"] = "Photos of the website can't be changed on the demo site.";
+        else
+        {
+            branding.DeleteImage(image);
+            TempData["Message"] = "Photo removed.";
+        }
+        return BackFrom(image);
+    }
+
+    private IActionResult BackFrom(SiteImage image) =>
+        image == SiteImage.About ? RedirectToAction("Index", "AdminAbout") : RedirectToAction(nameof(Index));
 
     [HttpPost("logo/delete")]
     public IActionResult DeleteLogo()

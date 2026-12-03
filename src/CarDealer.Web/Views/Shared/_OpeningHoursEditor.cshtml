@@ -1,0 +1,36 @@
+@model (string? Saved, string OffText)
+@* A row per day. Posts "hours.*"; read it with ModelState.ReadOpeningHours. admin.js hides the parts that aren't in use. *@
+@{
+    var hours = ViewData["Hours"] as OpeningHoursForm ?? OpeningHoursForm.Parse(Model.Saved);
+}
+<fieldset class="hours-editor" data-hours-editor>
+    <legend class="form-label">Opening hours</legend>
+    <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="hoursShow" name="hours.Show" value="true" checked="@hours.Show" data-hours-show />
+        <label class="form-check-label" for="hoursShow">Set opening hours</label>
+        <div class="form-text" data-hours-off>@Model.OffText</div>
+    </div>
+    <div data-hours-days>
+        @for (var d = 0; d < 7; d++)
+        {
+            var day = d < hours.Days.Count ? hours.Days[d] : new DayHours();
+            var name = OpeningHoursForm.DayNames[d];
+            <div class="hours-row" data-hours-row>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="hoursOpen@(d)" name="hours.Days[@d].Open" value="true" checked="@day.Open" data-hours-open />
+                    <label class="form-check-label" for="hoursOpen@(d)">@name</label>
+                </div>
+                <div class="hours-times" data-hours-times>
+                    <input type="time" class="form-control form-control-sm" name="hours.Days[@d].From" value="@day.From?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)" aria-label="@name opens at" />
+                    <span class="text-muted-2 small">to</span>
+                    <input type="time" class="form-control form-control-sm" name="hours.Days[@d].To" value="@day.To?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)" aria-label="@name closes at" />
+                </div>
+                <span class="badge text-bg-light border" data-hours-closed hidden>Closed</span>
+            </div>
+        }
+        <button type="button" class="btn btn-sm btn-light mt-2" data-hours-copy><i class="bi bi-copy me-1"></i>Copy Monday to Tuesday-Friday</button>
+    </div>
+    <label class="form-label mt-3" for="hoursNote">Note (optional)</label>
+    <textarea id="hoursNote" name="hours.Note" class="form-control" rows="2" maxlength="140" placeholder="e.g. Bank holidays: by appointment">@hours.Note</textarea>
+    @Html.ValidationMessage("hours", new { @class = "text-danger small" })
+</fieldset>

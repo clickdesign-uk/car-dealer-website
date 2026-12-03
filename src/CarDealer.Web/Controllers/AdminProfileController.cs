@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CarDealer.Web.Controllers;
 
 /// <summary>Marketplace: a dealer's or private seller's own details (shown on their adverts and dealer page).</summary>
-[Authorize]
+[Authorize(Roles = AppRoles.AdminOrStaff)]
 [Route("admin/profile")]
 public class AdminProfileController(AppDbContext db, CurrentUser me, SellerLogos logos) : Controller
 {
@@ -28,13 +28,17 @@ public class AdminProfileController(AppDbContext db, CurrentUser me, SellerLogos
     }
 
     [HttpPost("")]
-    public async Task<IActionResult> Index(SellerProfileForm form, IFormFile? logo, CancellationToken ct)
+    public async Task<IActionResult> Index(SellerProfileForm form, IFormFile? logo, string? whatsAppCode,
+        [Bind(Prefix = "hours")] OpeningHoursForm hours, CancellationToken ct)
     {
         var seller = await me.SellerAsync(db);
         if (seller is null)
             return RedirectToAction("Index", "AdminBranding");
+        var whatsApp = ModelState.ReadWhatsApp(nameof(form.WhatsApp), whatsAppCode, form.WhatsApp);
+        var openingHours = ModelState.ReadOpeningHours(hours, maxLength: 300);
         if (!ModelState.IsValid)
         {
+            ViewData["Hours"] = hours;
             ViewData["Seller"] = seller;
             return View(form);
         }
@@ -45,14 +49,14 @@ public class AdminProfileController(AppDbContext db, CurrentUser me, SellerLogos
         seller.Email = form.Email.Trim().ToLowerInvariant();
         seller.Phone = SellerAccounts.Blank(form.Phone);
         seller.ShowPhone = form.ShowPhone;
-        seller.WhatsApp = SellerAccounts.Blank(form.WhatsApp);
+        seller.WhatsApp = whatsApp;
         seller.Postcode = form.Postcode.Trim().ToUpperInvariant();
 
         // Private sellers only share their postcode area; the rest is for dealers.
         if (seller.IsDealer)
         {
             seller.Address = SellerAccounts.Blank(form.Address);
-            seller.OpeningHours = SellerAccounts.Blank(form.OpeningHours);
+            seller.OpeningHours = openingHours;
             seller.About = SellerAccounts.Blank(form.About);
             seller.Website = SellerAccounts.Blank(form.Website);
             if (logo is not null)

@@ -1,0 +1,24 @@
+@model (string Name, string? Saved, string? Placeholder)
+@* Country code + number. Posts "whatsAppCode" and the number under Name; read them with ModelState.ReadWhatsApp. *@
+@{
+    var id = Model.Name.Replace('.', '_');
+    var (code, number) = WhatsAppNumber.Split(Model.Saved);
+    if (Context.Request.HasFormContentType && Context.Request.Form.ContainsKey(Model.Name))
+    {
+        // Shown again with an error: keep what was typed.
+        code = Context.Request.Form["whatsAppCode"].ToString();
+        number = Context.Request.Form[Model.Name].ToString();
+    }
+    var invalid = ViewData.ModelState.GetFieldValidationState(Model.Name) == Microsoft.AspNetCore.Mvc.ModelBinding.ModelValidationState.Invalid;
+}
+<div class="input-group">
+    <select name="whatsAppCode" class="form-select flex-grow-0 @(invalid ? "input-validation-error" : "")" style="width:12.5rem;max-width:45%;text-overflow:ellipsis" aria-label="WhatsApp country code">
+        <option value="">Code</option>
+        @foreach (var c in WhatsAppNumber.Countries)
+        {
+            <option value="@c.Code" selected="@(c.Code == code)">+@c.Code @c.Country</option>
+        }
+    </select>
+    <input type="tel" inputmode="tel" id="@id" name="@Model.Name" value="@number" maxlength="25" class="form-control @(invalid ? "input-validation-error" : "")" placeholder="@(Model.Placeholder ?? "7700 900123")" />
+</div>
+@Html.ValidationMessage(Model.Name, new { @class = "text-danger small" })

@@ -1,0 +1,110 @@
+@model PagedList<CarDealer.Web.Controllers.FeatureRow>
+@inject CurrentUser Me
+@{
+    ViewData["Title"] = "Features & equipment";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var canReorder = ViewData["CanReorder"] is true;
+    var offset = (Model.Page - 1) * Model.PageSize;
+    var toolbar = new ListToolbarModel(ViewData["Search"] as string, Model.TotalCount, Model.TotalCount == 1 ? "feature" : "features",
+        "Search features", ListSort.OrderedOptions(), Model.PageSize);
+}
+@section Actions {
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#itemModal"><i class="bi bi-plus-lg me-1"></i>Add feature</button>
+}
+<div class="a-card">
+    <div class="a-card-header">
+        <partial name="_ListToolbar" model="toolbar" />
+    </div>
+    <div class="reorder-hint">
+        <i class="bi bi-info-circle me-1"></i>Tick these on each car's page; they're shown on the website under "Features".
+        @if (canReorder && Model.Items.Count > 1)
+        {
+            <span>Drag rows by the <i class="bi bi-grip-vertical"></i> handle to set the order.</span>
+        }
+    </div>
+    <div class="table-responsive">
+        <table class="table a-table">
+            <thead><tr>@if (canReorder) { <th style="width:36px"></th> }<th>Feature</th><th>Group</th><th class="text-center">Cars</th><th>Created</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody data-reorder-url="/admin/features/order" data-offset="@offset" data-reorder-enabled="@(canReorder ? "true" : "false")">
+                @foreach (var f in Model.Items)
+                {
+                    var edit = System.Text.Json.JsonSerializer.Serialize(new { id = f.Id, name = f.Name, icon = f.Icon, group = f.Group.ToString(), isActive = f.IsActive });
+                    <tr data-id="@f.Id">
+                        @if (canReorder)
+                        {
+                            <td><span class="drag-handle" title="Drag to reorder" aria-label="Drag to reorder"><i class="bi bi-grip-vertical"></i></span></td>
+                        }
+                        <td><div class="d-flex align-items-center gap-3"><span class="icon-preview"><i class="bi @(f.Icon ?? "bi-check2-circle")"></i></span><span class="fw-semibold text-ink">@f.Name</span></div></td>
+                        <td>@f.Group.DisplayName()</td>
+                        <td class="text-center">@f.CarCount</td>
+                        <td class="small text-muted-2 text-nowrap">@f.CreatedAt.UkDate()</td>
+                        <td>
+                            @if (f.IsActive)
+                            {
+                                <span class="badge text-bg-success">Shown</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-secondary">Hidden</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <button type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#itemModal" data-edit="@edit" title="Edit" aria-label="Edit @f.Name"><i class="bi bi-pencil"></i></button>
+                                <form method="post" asp-action="Toggle" asp-route-id="@f.Id" class="m-0">
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button class="btn btn-ghost" title="@(f.IsActive ? "Hide" : "Show")" aria-label="@(f.IsActive ? "Hide" : "Show") @f.Name" data-no-loading="1"><i class="bi @(f.IsActive ? "bi-toggle-on text-success" : "bi-toggle-off")"></i></button>
+                                </form>
+                                @if (Me.IsAdmin)
+                                {
+                                    <form method="post" asp-action="Delete" asp-route-id="@f.Id" class="m-0" data-confirm="It will be removed from @f.CarCount @(f.CarCount == 1 ? "car" : "cars")." data-confirm-title="Delete @f.Name?" data-confirm-ok="Delete" data-confirm-style="danger">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn btn-ghost text-danger" title="Delete" aria-label="Delete @f.Name" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.TotalCount == 0)
+                {
+                    <tr class="empty-row"><td colspan="7" class="text-center text-muted-2">No features found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_AdminPager" model="new PagerModel(Model.Page, Model.TotalPages, Model.FirstItemIndex, Model.LastItemIndex, Model.TotalCount)" />
+</div>
+
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true" data-modal-form data-add-title="Add feature" data-edit-title="Edit feature">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" asp-action="Save" class="modal-content border-0" style="border-radius:16px">
+            <div class="modal-header"><h5 class="modal-title">Add feature</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="id" value="0" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div class="row g-3">
+                    <div class="col-12"><label class="form-label" for="featureName">Name</label><input id="featureName" name="name" class="form-control" maxlength="80" required placeholder="e.g. Heated seats" /></div>
+                    <div class="col-12">
+                        <label class="form-label" for="featureGroup">Group</label>
+                        <select id="featureGroup" name="group" class="form-select">
+                            @foreach (var g in Enum.GetValues<FeatureGroup>())
+                            {
+                                <option value="@g" selected="@(g == FeatureGroup.Comfort)">@g.DisplayName()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12"><partial name="_IconPicker" model='("icon", (string?)null, "Icon")' /></div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="featureActive" name="isActive" value="true" checked />
+                            <input type="hidden" name="isActive" value="false" />
+                            <label class="form-check-label" for="featureActive">Shown (can be ticked on cars)</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,159 @@
+@model Enquiry
+@inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject CarDealer.Web.Services.CurrentUser Me
+@{
+    var e = Model;
+    var car = e.Car;
+    ViewData["Title"] = "Enquiry from " + e.Name;
+    var businessName = e.Seller?.Name ?? DealerSettings.Value.Name;
+    var about = car?.Title ?? e.CarTitle;
+    var replySubject = Uri.EscapeDataString($"Re: your enquiry{(about is null ? "" : " about the " + about)}");
+    var replyBody = Uri.EscapeDataString($"Hi {e.Name},\n\nThank you for contacting {businessName}.\n\n");
+    var waText = $"Hi {e.Name}, this is {businessName} following up on your enquiry{(about is null ? "" : " about the " + about)}.";
+    var whatsApp = DisplayHelpers.WhatsAppLink(e.Phone, waText);
+    var others = ViewData["Others"] as List<Enquiry> ?? [];
+    var photo = car?.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
+    var self = Context.Request.Path.ToString();
+}
+@section Actions {
+    <a asp-action="Index" class="btn btn-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to enquiries</a>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="a-card mb-4">
+            <div class="a-card-header">
+                <h2>@(about is null ? "General enquiry" : "About the " + about)</h2>
+                <span class="badge @e.Status.Badge() fs-6">@e.Status.DisplayName()</span>
+            </div>
+            <div class="a-card-body">
+                <div class="small text-muted-2 mb-2">Received @e.CreatedAt.ToLocalTime().ToString("dddd d MMM yyyy 'at' HH:mm", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))
+                    @if (e.ContactedAt is DateTime contacted)
+                    {
+                        <span>· first replied @contacted.UkDate(withTime: true)</span>
+                    }
+                </div>
+                <div class="enquiry-message">@e.Message</div>
+            </div>
+        </div>
+
+        <div class="a-card">
+            <div class="a-card-header"><h2><i class="bi bi-journal-text text-primary me-1"></i>Internal notes</h2></div>
+            <div class="a-card-body">
+                <form method="post" asp-action="AddNote" asp-route-id="@e.Id" class="mb-4">
+                    <label class="form-label" for="note">Add a note (only seen in the admin)</label>
+                    <textarea id="note" name="note" class="form-control mb-2" rows="3" maxlength="2000" required placeholder="e.g. Called them, booked a test drive for Saturday 10am."></textarea>
+                    <button class="btn btn-dark btn-sm" data-loading-text="Saving..."><i class="bi bi-plus-lg me-1"></i>Add note</button>
+                </form>
+                @if (e.Notes.Count == 0)
+                {
+                    <p class="text-muted-2 small mb-0">No notes yet.</p>
+                }
+                else
+                {
+                    @foreach (var n in e.Notes.OrderByDescending(n => n.CreatedAt))
+                    {
+                        <div class="note-item">
+                            <div class="small"><strong class="text-ink">@n.AuthorName</strong> <span class="text-muted-2">· @n.CreatedAt.UkDate(withTime: true)</span></div>
+                            <div style="white-space:pre-line">@n.Note</div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="a-card mb-4">
+            <div class="a-card-header"><h2>Status</h2></div>
+            <div class="a-card-body">
+                <form method="post" asp-action="UpdateStatus" asp-route-id="@e.Id" class="d-grid gap-2">
+                    <input type="hidden" name="returnUrl" value="@self" />
+                    <select name="status" class="form-select" aria-label="Status">
+                        @foreach (var s in Enum.GetValues<EnquiryStatus>())
+                        {
+                            <option value="@s" selected="@(s == e.Status)">@s.DisplayName()</option>
+                        }
+                    </select>
+                    <button class="btn btn-primary" data-loading-text="Saving...">Save status</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="a-card mb-4">
+            <div class="a-card-header">
+                <h2>Buyer</h2>
+                @if (e.Customer is not null && Me.IsOwner)
+                {
+                    <a asp-controller="AdminCustomers" asp-action="Details" asp-route-id="@e.CustomerId" class="small fw-semibold">Account</a>
+                }
+            </div>
+            <div class="a-card-body">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <span class="avatar">@e.Name[..1].ToUpperInvariant()</span>
+                    <div><div class="fw-semibold text-ink">@e.Name</div><div class="small text-muted-2">@(e.CustomerId is null ? "Not signed in" : "Has an account")</div></div>
+                </div>
+                <ul class="list-unstyled small d-grid gap-2">
+                    <li class="text-break"><i class="bi bi-envelope me-2 text-muted-2"></i><a href="mailto:@e.Email">@e.Email</a></li>
+                    @if (e.Phone is not null)
+                    {
+                        <li><i class="bi bi-telephone me-2 text-muted-2"></i><a href="tel:@DisplayHelpers.TelLink(e.Phone)">@e.Phone</a></li>
+                    }
+                </ul>
+                <div class="d-grid gap-2">
+                    <a href="mailto:@(e.Email)?subject=@replySubject&body=@replyBody" class="btn btn-light"><i class="bi bi-envelope me-2"></i>Reply by email</a>
+                    @if (e.Phone is not null)
+                    {
+                        <a href="tel:@DisplayHelpers.TelLink(e.Phone)" class="btn btn-light"><i class="bi bi-telephone me-2"></i>Call</a>
+                    }
+                    @if (whatsApp is not null)
+                    {
+                        <a href="@whatsApp" target="_blank" rel="noopener" class="btn btn-whatsapp"><i class="bi bi-whatsapp me-2"></i>WhatsApp</a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (car is not null)
+        {
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2>The car</h2></div>
+                <div class="a-card-body">
+                    <img src="@(photo?.Url ?? "/images/no-photo.svg")" alt="" class="w-100 rounded-3 mb-3" style="aspect-ratio:4/3;object-fit:cover" />
+                    <div class="fw-semibold text-ink">@car.Title</div>
+                    <div class="small text-muted-2 mb-2">@car.PriceText · @car.MileageText · <span class="badge @car.Status.Badge()">@car.Status.DisplayName()</span></div>
+                    <div class="d-flex gap-2">
+                        <a asp-controller="AdminCars" asp-action="Edit" asp-route-id="@car.Id" class="btn btn-sm btn-light">Edit</a>
+                        @if (car.IsActive && car.Status is (CarStatus.Available or CarStatus.Reserved or CarStatus.Sold))
+                        {
+                            <a asp-controller="Cars" asp-action="Details" asp-route-id="@car.Id" asp-route-slug="@car.Slug" target="_blank" rel="noopener" class="btn btn-sm btn-light">View page</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (others.Count > 0)
+        {
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2>Other enquiries from them</h2></div>
+                <div class="list-group list-group-flush">
+                    @foreach (var o in others)
+                    {
+                        <a asp-action="Details" asp-route-id="@o.Id" class="list-group-item list-group-item-action small d-flex justify-content-between gap-2">
+                            <span class="text-truncate">@(o.CarTitle ?? "General enquiry") <span class="text-muted-2">· @o.CreatedAt.UkDate()</span></span>
+                            <span class="badge @o.Status.Badge()">@o.Status.DisplayName()</span>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (Me.IsAdmin)
+        {
+            <form method="post" asp-action="Delete" asp-route-id="@e.Id" data-confirm="Its notes are deleted too. This cannot be undone." data-confirm-title="Delete this enquiry?" data-confirm-ok="Delete" data-confirm-style="danger">
+                <button type="submit" class="btn btn-outline-danger w-100"><i class="bi bi-trash me-1"></i>Delete enquiry</button>
+            </form>
+        }
+    </div>
+</div>

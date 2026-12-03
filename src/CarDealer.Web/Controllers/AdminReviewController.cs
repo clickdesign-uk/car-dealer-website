@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace CarDealer.Web.Controllers;
 
 /// <summary>Marketplace owner: private sellers' adverts waiting to go live.</summary>
-[Authorize, OwnerOnly]
+[Authorize(Roles = AppRoles.AdminOrStaff), OwnerOnly]
 [Route("admin/review")]
 public class AdminReviewController(
     AppDbContext db,

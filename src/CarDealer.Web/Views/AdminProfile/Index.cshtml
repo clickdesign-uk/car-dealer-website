@@ -18,8 +18,7 @@
         <span class="small text-muted-2">@(isDealer ? "Shown on your dealer page and adverts" : "Buyers see your name and postcode area only")</span>
     </div>
     <div class="a-card-body">
-        <form method="post" asp-action="Index" enctype="multipart/form-data">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+        <form method="post" asp-action="Index" enctype="multipart/form-data" novalidate>
             <div class="row g-3">
                 <div class="col-md-6">
                     <label asp-for="Name" class="form-label">@(isDealer ? "Dealership name" : "Your name")</label>
@@ -43,7 +42,7 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="WhatsApp" class="form-label">WhatsApp (optional)</label>
-                    <input asp-for="WhatsApp" class="form-control" type="tel" placeholder="07..." />
+                    <partial name="_WhatsAppInput" model='("WhatsApp", Model.WhatsApp, (string?)null)' />
                     <div class="form-text">Adds a WhatsApp button to your adverts.</div>
                 </div>
                 @if (isDealer)
@@ -61,9 +60,7 @@
                 @if (isDealer)
                 {
                     <div class="col-12">
-                        <label asp-for="OpeningHours" class="form-label"></label>
-                        <input asp-for="OpeningHours" class="form-control" placeholder="Mon-Fri 9am-6pm | Sat 9am-5pm | Sun closed" />
-                        <div class="form-text">Separate lines with |</div>
+                        <partial name="_OpeningHoursEditor" model='(Model.OpeningHours, "Off: no opening hours are shown.")' />
                     </div>
                     <div class="col-12">
                         <label asp-for="About" class="form-label"></label>

@@ -14,7 +14,6 @@
     </div>
     <div class="a-card-body">
         <form method="post" asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
             <input type="hidden" asp-for="AcceptTerms" />
             <div class="row g-3">
                 <div class="col-md-4">
@@ -52,8 +51,8 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="Password" class="form-label">Temporary password</label>
-                    <input asp-for="Password" class="form-control" type="text" autocomplete="off" minlength="12" />
-                    <div class="form-text">At least 12 characters. Ask them to change it after logging in.</div>
+                    <input asp-for="Password" class="form-control" type="text" autocomplete="off" minlength="@AppRoles.MinStaffPasswordLength" />
+                    <div class="form-text">At least @AppRoles.MinStaffPasswordLength characters. Ask them to change it after logging in.</div>
                     <span asp-validation-for="Password" class="text-danger small"></span>
                 </div>
                 <div class="col-12">

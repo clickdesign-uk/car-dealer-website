@@ -1,0 +1,19 @@
+@* "Are you sure?" window. Any form with data-confirm="question" uses it (see admin.js).
+   Optional on the form: data-confirm-title, data-confirm-ok (button text), data-confirm-style (danger, success or primary). *@
+<div class="modal fade" id="confirmModal" tabindex="-1" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmText" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px">
+            <div class="modal-body d-flex gap-3 p-4">
+                <span class="confirm-icon" data-confirm-icon><i class="bi bi-exclamation-triangle"></i></span>
+                <div class="min-w-0">
+                    <h5 class="modal-title mb-1" id="confirmTitle">Please confirm</h5>
+                    <p class="mb-0 text-muted-2 text-break" id="confirmText"></p>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" data-confirm-yes>Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
-[Authorize]
+[Authorize(Roles = AppRoles.AdminOrStaff)]
 [Route("admin/import")]
 public class AdminImportController(AppDbContext db, CurrentUser me, IOptions<DemoOptions> demo, ILogger<AdminImportController> logger) : Controller
 {
@@ -119,6 +119,8 @@ public class AdminImportController(AppDbContext db, CurrentUser me, IOptions<Dem
             }
         }
         await db.SaveChangesAsync();
+        if (me.IsOwner)
+            await CarCatalogue.AddMissingAsync(db, good);
 
         logger.LogInformation("CSV import by {User}: {Added} added, {Updated} updated, {Errors} rows with errors",
             User.Identity?.Name, added, updated, errors.Count);

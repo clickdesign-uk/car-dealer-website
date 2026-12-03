@@ -1,0 +1,26 @@
+@model SiteImage
+@inject Branding Branding
+@{
+    var banner = Model == SiteImage.Banner;
+    var url = Branding.ImageUrl(Model);
+}
+<div class="a-card">
+    <div class="a-card-header"><h2><i class="bi bi-image text-primary me-2"></i>@(banner ? "Home page banner photo" : "About page photo")</h2></div>
+    <div class="a-card-body">
+        @if (url is not null)
+        {
+            <img src="@url" alt="Current photo" class="w-100 rounded-3 mb-3" style="aspect-ratio:@(banner ? "21/9" : "4/3");object-fit:cover" />
+        }
+        <form method="post" enctype="multipart/form-data" asp-controller="AdminBranding" asp-action="UploadImage" asp-route-image="@Model">
+            <input type="file" name="file" accept="image/png,image/jpeg,image/webp" class="form-control mb-2" aria-label="Photo" required />
+            <button class="btn btn-primary"><i class="bi bi-upload me-1"></i>Upload</button>
+        </form>
+        <p class="small text-muted-2 mt-2 mb-0">@(banner ? "A wide photo, about 1920 × 900 pixels, with the car on the right: the text sits on the left." : "Landscape photo, e.g. your forecourt or team.") JPEG, PNG or WebP, under 10 MB.</p>
+        @if (Branding.HasUploaded(Model))
+        {
+            <form method="post" asp-controller="AdminBranding" asp-action="DeleteImage" asp-route-image="@Model" class="mt-3" data-confirm="The default picture is used instead." data-confirm-title="Remove this photo?" data-confirm-ok="Remove" data-confirm-style="danger">
+                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Remove photo</button>
+            </form>
+        }
+    </div>
+</div>

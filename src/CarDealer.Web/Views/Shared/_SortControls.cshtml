@@ -1,0 +1,18 @@
+@model CarDealer.Web.Services.ListToolbarModel
+@{ var current = CarDealer.Core.Lists.ListSort.Normalize(Context.Request.Query["sort"]); }
+<div class="d-flex align-items-center gap-2 sort-controls">
+    <label class="small text-muted-2 text-nowrap mb-0" for="sort-select"><i class="bi bi-sort-down me-1"></i>Sort</label>
+    <select id="sort-select" name="sort" class="form-select form-select-sm" data-autosubmit aria-label="Sort by" style="width:auto">
+        @foreach (var o in Model.SortOptions)
+        {
+            <option value="@o.Value" selected="@(o.Value == current)">@o.Label</option>
+        }
+    </select>
+    <label class="small text-muted-2 text-nowrap mb-0" for="size-select">Show</label>
+    <select id="size-select" name="pageSize" class="form-select form-select-sm" data-autosubmit aria-label="Rows per page" style="width:auto">
+        @foreach (var s in CarDealer.Core.Lists.ListSort.PageSizes)
+        {
+            <option value="@s" selected="@(s == Model.PageSize)">@s</option>
+        }
+    </select>
+</div>

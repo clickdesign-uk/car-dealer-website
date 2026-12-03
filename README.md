@@ -65,7 +65,7 @@ dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost;Database=c
 
 # Create the database tables
 dotnet tool install --global dotnet-ef
-dotnet ef database update
+dotnet ef database update --project ../CarDealer.Core --startup-project .
 
 # Create your admin login (used on first start)
 dotnet user-secrets set "Admin:Email" "you@example.com"
@@ -86,7 +86,7 @@ Copy the values from `appsettings.Example.json`. In production, set them as envi
 |---|---|---|
 | `ConnectionStrings:Default` | `ConnectionStrings__Default` | MySQL connection |
 | `Admin:Email` | `Admin__Email` | First admin login (created on first start) |
-| `Admin:Password` | `Admin__Password` | First admin password, min 12 characters. Remove after first start |
+| `Admin:Password` | `Admin__Password` | First admin password, min 8 characters. Remove after first start |
 | `Site:BaseUrl` | `Site__BaseUrl` | Your site's address, e.g. `https://www.example.com` (for sitemap and sharing links) |
 | `Dealer:Name` | `Dealer__Name` | Business name shown on the site |
 | `Dealer:Tagline` | `Dealer__Tagline` | Short line for the home page and Google |
@@ -186,7 +186,9 @@ contact details, email and API keys - is configuration, so you never need to for
 
 ```
 uk-car-dealer-website/
+├── src/CarDealer.Core/     class library: entities, database (EF Core + Identity), migrations, list helpers
 ├── src/CarDealer.Web/      the website and admin
+│   ├── Areas/Identity/     sign in, register, sign out (scaffolded ASP.NET Core Identity pages)
 │   ├── Controllers/        pages (public and /admin)
 │   ├── Services/           photos, CSV, email, SEO, DVLA/DVSA clients
 │   └── Views/              page templates (Bootstrap 5)

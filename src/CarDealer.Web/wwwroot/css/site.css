@@ -63,6 +63,7 @@ img { max-width: 100%; }
 .form-label { font-weight: 600; color: var(--sm-ink-2); font-size: .875rem; margin-bottom: .35rem; }
 .form-check-input:checked { background-color: var(--sm-primary); border-color: var(--sm-primary); }
 .input-validation-error { border-color: #dc3545 !important; }
+.validation-summary-valid { display: none; }
 .field-validation-error, .text-danger { font-size: .8rem; }
 
 /* ---------- Navbar ---------- */
@@ -319,3 +320,18 @@ body.has-mobile-cta .toast-stack { bottom: 5.5rem; }
 .dealer-hero { background: #fff; border-bottom: 1px solid var(--sm-line); padding: 2rem 0; }
 .review-card { background: #fff; border: 1px solid var(--sm-line); border-radius: var(--sm-radius); overflow: hidden; }
 .review-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: var(--sm-bg); }
+
+/* ---------- Customer accounts, reviews, About ---------- */
+.tab-avatar-sm { width: 26px; height: 26px; border-radius: 50%; background: var(--sm-primary-50); color: var(--sm-primary); display: inline-flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 700; }
+.footer-social .btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .85); display: inline-flex; align-items: center; justify-content: center; }
+.footer-social .btn:hover { background: var(--sm-primary); color: #fff; }
+.review-quote { background: #fff; border: 1px solid var(--sm-line); border-radius: var(--sm-radius); padding: 1.5rem; height: 100%; display: flex; flex-direction: column; }
+.review-quote .stars { color: #f2b134; letter-spacing: .1em; }
+.review-quote blockquote { margin: .75rem 0 1rem; color: var(--sm-ink); flex-grow: 1; }
+.about-text p { font-size: 1.05rem; line-height: 1.75; }
+.car-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .5rem; }
+.car-features li { display: flex; align-items: center; gap: .55rem; padding: .55rem .75rem; background: var(--sm-bg); border-radius: 10px; font-size: .92rem; }
+.car-features li i { color: var(--sm-primary); }
+.vcard-badges { right: 3.6rem; flex-wrap: wrap; } /* leaves room for the save button */
+.hero-car { width: min(54vw, 820px); right: -30px; bottom: 72px; }
+.filter-card select:disabled { background-color: var(--sm-bg); }

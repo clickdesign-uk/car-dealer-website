@@ -19,7 +19,7 @@
         <div class="container d-flex flex-wrap align-items-center justify-content-center gap-2 py-2 small">
             <span class="badge bg-warning text-dark">DEMO</span>
             <span>This is a demo site with sample cars. Try the dealer admin - everything resets every night.</span>
-            @if (User.Identity?.IsAuthenticated != true)
+            @if (!(User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff)))
             {
                 <a asp-controller="AdminAccount" asp-action="Login" class="fw-semibold text-white text-decoration-underline">Try the admin</a>
             }

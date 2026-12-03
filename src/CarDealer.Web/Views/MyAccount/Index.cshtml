@@ -1,0 +1,154 @@
+@model MyAccountViewModel
+@{
+    var tabs = new (string Key, string Url, string Icon, string Label)[]
+    {
+        ("overview", "/my-account", "bi-grid", "Overview"),
+        ("saved", "/my-account/saved", "bi-heart", "Saved cars"),
+        ("enquiries", "/my-account/enquiries", "bi-chat-left-text", "My enquiries"),
+        ("profile", "/my-account/profile", "bi-person-gear", "Profile & password")
+    };
+    var firstName = Model.Customer.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? Model.Customer.FullName;
+    var open = Model.Enquiries.Count(e => e.Status is not (EnquiryStatus.Closed or EnquiryStatus.Converted));
+}
+<section class="page-header">
+    <div class="container">
+        <h1 class="mb-1">Hello, @firstName</h1>
+        <p class="mb-0 opacity-75">Member since @Model.Customer.CreatedAt.ToLocalTime().ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</p>
+    </div>
+</section>
+
+<div class="container py-4 py-lg-5">
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <nav class="detail-card p-2 account-nav nav flex-column" aria-label="Account">
+                @foreach (var t in tabs)
+                {
+                    <a class="nav-link @(Model.Tab == t.Key ? "active" : "")" href="@t.Url" aria-current="@(Model.Tab == t.Key ? "page" : null)">
+                        <i class="bi @t.Icon"></i>@t.Label
+                        @if (t.Key == "saved")
+                        {
+                            <span class="badge bg-light text-dark ms-auto">@Model.SavedCars.Count</span>
+                        }
+                        @if (t.Key == "enquiries")
+                        {
+                            <span class="badge bg-light text-dark ms-auto">@Model.Enquiries.Count</span>
+                        }
+                    </a>
+                }
+                <form method="post" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" class="m-0">
+                    <button class="nav-link w-100 text-danger border-0 bg-transparent text-start"><i class="bi bi-box-arrow-right"></i>Sign out</button>
+                </form>
+            </nav>
+        </div>
+        <div class="col-lg-9">
+            @switch (Model.Tab)
+            {
+                case "saved":
+                    <h2 class="h4 mb-3">Saved cars</h2>
+                    if (Model.SavedCars.Count == 0)
+                    {
+                        <div class="empty-state"><i class="bi bi-heart"></i><h3 class="h5 mt-3">No saved cars yet</h3><p class="text-muted-2">Tap the heart on any car to save it here.</p><a asp-controller="Cars" asp-action="Index" class="btn btn-primary">Browse cars</a></div>
+                    }
+                    else
+                    {
+                        <div class="row g-4">
+                            @foreach (var car in Model.SavedCars)
+                            {
+                                <div class="col-sm-6 col-xl-4">
+                                    <partial name="_CarCard" model="car" />
+                                    @if (car.Status == CarStatus.Sold)
+                                    {
+                                        <div class="small text-danger mt-1"><i class="bi bi-exclamation-circle me-1"></i>This car has been sold</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    break;
+
+                case "enquiries":
+                    <h2 class="h4 mb-3">My enquiries</h2>
+                    if (Model.Enquiries.Count == 0)
+                    {
+                        <div class="empty-state"><i class="bi bi-chat-left-text"></i><h3 class="h5 mt-3">No enquiries yet</h3><p class="text-muted-2">When you contact us while signed in, your messages appear here.</p></div>
+                    }
+                    else
+                    {
+                        <div class="d-grid gap-3">
+                            @foreach (var e in Model.Enquiries)
+                            {
+                                var listed = e.Car is { IsActive: true, Status: CarStatus.Available or CarStatus.Reserved or CarStatus.Sold };
+                                <div class="detail-card mb-0">
+                                    <div class="d-flex flex-wrap justify-content-between gap-2">
+                                        <strong class="text-ink">@(e.CarTitle ?? "General enquiry")</strong>
+                                        <span class="badge @(e.Status is EnquiryStatus.New ? "text-bg-light border" : "text-bg-success")">@(e.Status is EnquiryStatus.New ? "Sent" : "Replied")</span>
+                                    </div>
+                                    <div class="small text-muted-2 mb-2">Sent @e.CreatedAt.UkDate(withTime: true)</div>
+                                    <p class="small mb-1" style="white-space:pre-line">@e.Message</p>
+                                    @if (listed)
+                                    {
+                                        <a class="small fw-semibold" asp-controller="Cars" asp-action="Details" asp-route-id="@e.Car!.Id" asp-route-slug="@e.Car.Slug">View car <i class="bi bi-arrow-right"></i></a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    break;
+
+                case "profile":
+                    <div class="detail-card">
+                        <h2><i class="bi bi-person"></i>Your details</h2>
+                        <form method="post" asp-action="Profile" novalidate>
+                            <partial name="_ErrorSummary" model='"Profile."' />
+                            <div class="row g-3">
+                                <div class="col-md-6"><label asp-for="Profile.FullName" class="form-label"></label><input asp-for="Profile.FullName" class="form-control" autocomplete="name" /><span asp-validation-for="Profile.FullName" class="text-danger"></span></div>
+                                <div class="col-md-6"><label asp-for="Profile.Email" class="form-label">Email</label><input asp-for="Profile.Email" class="form-control" readonly disabled /><div class="form-text">Contact us to change the email you sign in with.</div></div>
+                                <div class="col-md-6"><label asp-for="Profile.Phone" class="form-label"></label><input asp-for="Profile.Phone" class="form-control" type="tel" autocomplete="tel" /><span asp-validation-for="Profile.Phone" class="text-danger"></span></div>
+                                <div class="col-md-6"><label asp-for="Profile.WhatsApp" class="form-label"></label><partial name="_WhatsAppInput" model='("Profile.WhatsApp", Model.Profile.WhatsApp, (string?)null)' /></div>
+                                <div class="col-md-6"><label asp-for="Profile.Address" class="form-label"></label><input asp-for="Profile.Address" class="form-control" autocomplete="street-address" /></div>
+                                <div class="col-md-3"><label asp-for="Profile.City" class="form-label">Town / city</label><input asp-for="Profile.City" class="form-control" autocomplete="address-level2" /></div>
+                                <div class="col-md-3"><label asp-for="Profile.Postcode" class="form-label"></label><input asp-for="Profile.Postcode" class="form-control text-uppercase" autocomplete="postal-code" /><span asp-validation-for="Profile.Postcode" class="text-danger"></span></div>
+                                <div class="col-12"><button class="btn btn-primary" data-loading-text="Saving...">Save changes</button></div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="detail-card">
+                        <h2><i class="bi bi-shield-lock"></i>Change password</h2>
+                        <form method="post" asp-action="ChangePassword" novalidate>
+                            <partial name="_ErrorSummary" model='"Password."' />
+                            <div class="row g-3">
+                                <div class="col-md-4"><label asp-for="Password.CurrentPassword" class="form-label"></label><input asp-for="Password.CurrentPassword" class="form-control" autocomplete="current-password" /><span asp-validation-for="Password.CurrentPassword" class="text-danger"></span></div>
+                                <div class="col-md-4"><label asp-for="Password.NewPassword" class="form-label"></label><input asp-for="Password.NewPassword" class="form-control" autocomplete="new-password" /><span asp-validation-for="Password.NewPassword" class="text-danger"></span></div>
+                                <div class="col-md-4"><label asp-for="Password.ConfirmPassword" class="form-label"></label><input asp-for="Password.ConfirmPassword" class="form-control" autocomplete="new-password" /><span asp-validation-for="Password.ConfirmPassword" class="text-danger"></span></div>
+                                <div class="col-12"><button class="btn btn-dark" data-loading-text="Updating...">Update password</button></div>
+                            </div>
+                        </form>
+                    </div>
+                    break;
+
+                default:
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4"><a href="/my-account/saved" class="stat-tile d-block"><span class="small text-muted-2">Saved cars</span><strong>@Model.SavedCars.Count</strong></a></div>
+                        <div class="col-md-4"><a href="/my-account/enquiries" class="stat-tile d-block"><span class="small text-muted-2">Enquiries sent</span><strong>@Model.Enquiries.Count</strong></a></div>
+                        <div class="col-md-4"><div class="stat-tile"><span class="small text-muted-2">Open enquiries</span><strong>@open</strong></div></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="h5 mb-0">Recently saved</h2><a href="/my-account/saved" class="small fw-semibold">View all</a></div>
+                    if (Model.SavedCars.Count == 0)
+                    {
+                        <div class="empty-state py-5"><p class="text-muted-2 mb-3">You haven't saved any cars yet.</p><a asp-controller="Cars" asp-action="Index" class="btn btn-primary">Start browsing</a></div>
+                    }
+                    else
+                    {
+                        <div class="row g-4">
+                            @foreach (var car in Model.SavedCars.Take(3))
+                            {
+                                <div class="col-sm-6 col-xl-4"><partial name="_CarCard" model="car" /></div>
+                            }
+                        </div>
+                    }
+                    break;
+            }
+        </div>
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

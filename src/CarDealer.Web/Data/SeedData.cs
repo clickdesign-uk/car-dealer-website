@@ -10,7 +10,21 @@ public static class SeedData
     public static void AddSampleCars(AppDbContext db, PhotoStorage? photos = null)
     {
         if (db.Cars.Any())
+        {
+            // Example cars from an older version: use the current default pictures.
+            if (photos is not null)
+            {
+                foreach (var car in db.Cars.Where(c => c.IsSample).Select(c => new { c.Id, c.Colour }).ToList())
+                {
+                    for (var i = 0; i < 2; i++)
+                    {
+                        if (File.Exists(Path.Combine(photos.CarFolder(car.Id), $"sample-{car.Id + i + 1}.svg")))
+                            SampleCarPictures.Write(photos.CarFolder(car.Id), car.Colour, car.Id + i);
+                    }
+                }
+            }
             return;
+        }
 
         var now = DateTime.UtcNow;
         db.Cars.AddRange(
@@ -199,7 +213,7 @@ public static class SeedData
 
         // Sample sellers use made-up ".example" email addresses and have no login.
         var sampleSellers = db.Sellers
-            .Where(s => s.Email.EndsWith(".example") && !s.Cars.Any() && !db.AdminUsers.Any(u => u.SellerId == s.Id))
+            .Where(s => s.Email.EndsWith(".example") && !s.Cars.Any() && !db.Users.Any(u => u.SellerId == s.Id))
             .ToList();
         db.Sellers.RemoveRange(sampleSellers);
         db.SaveChanges();

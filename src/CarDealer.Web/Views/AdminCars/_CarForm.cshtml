@@ -33,7 +33,6 @@
     var selectedStatus = statuses.Any(x => x.Value == Model.Status) ? Model.Status : statuses[0].Value;
 }
 
-<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
 
 <div class="row g-3">
     @if (isOwner && isMarket && sellers is not null)
@@ -62,18 +61,18 @@
         <span asp-validation-for="Registration" class="text-danger small"></span>
     </div>
     <div class="col-6 col-md-3">
-        <label asp-for="Make" class="form-label"></label>
-        <input asp-for="Make" class="form-control" placeholder="Ford" />
+        <label asp-for="Make" class="form-label">Brand</label>
+        <input asp-for="Make" class="form-control" placeholder="Ford" data-catalogue="brand" />
         <span asp-validation-for="Make" class="text-danger small"></span>
     </div>
     <div class="col-6 col-md-3">
         <label asp-for="Model" class="form-label"></label>
-        <input asp-for="Model" class="form-control" placeholder="Fiesta" />
+        <input asp-for="Model" class="form-control" placeholder="Fiesta" data-catalogue="model" />
         <span asp-validation-for="Model" class="text-danger small"></span>
     </div>
     <div class="col-6 col-md-3">
         <label asp-for="Variant" class="form-label"></label>
-        <input asp-for="Variant" class="form-control" placeholder="1.0 EcoBoost Titanium" />
+        <input asp-for="Variant" class="form-control" placeholder="1.0 EcoBoost Titanium" data-catalogue="variant" />
         <span asp-validation-for="Variant" class="text-danger small"></span>
     </div>
 
@@ -84,7 +83,7 @@
     </div>
     <div class="col-6 col-md-3">
         <label asp-for="Price" class="form-label">Price (£)</label>
-        <input asp-for="Price" class="form-control" type="number" step="1" min="0" inputmode="numeric" />
+        <input asp-for="Price" asp-format="{0:0.##}" class="form-control" type="number" step="0.01" min="0" inputmode="decimal" />
         <span asp-validation-for="Price" class="text-danger small"></span>
     </div>
     <div class="col-6 col-md-3">
@@ -145,8 +144,8 @@
     {
         <div class="col-6 col-md-3" data-sold-price @(selectedStatus == CarStatus.Sold ? "" : "hidden")>
             <label for="soldPrice" class="form-label">Sold for (£)</label>
-            <input id="soldPrice" name="soldPrice" type="number" min="1" step="1" inputmode="numeric" class="form-control"
-                   value="@((Model.SoldPrice ?? Model.Price).ToString("0"))" />
+            <input id="soldPrice" name="soldPrice" type="number" min="1" step="0.01" inputmode="decimal" class="form-control"
+                   value="@((Model.SoldPrice ?? Model.Price).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" />
             <div class="form-text">The price it actually sold for.</div>
         </div>
     }
@@ -170,6 +169,33 @@
                   placeholder="Service history, extras, condition, MOT..."></textarea>
         <span asp-validation-for="Description" class="text-danger small"></span>
     </div>
+
+    @if (ViewData["Features"] is List<Feature> { Count: > 0 } features)
+    {
+        var selectedFeatures = ViewData["SelectedFeatures"] as HashSet<int> ?? [];
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-baseline flex-wrap gap-2 mb-2">
+                <span class="form-label mb-0">Features &amp; equipment</span>
+                <span class="small text-muted-2"><span data-feature-count>@selectedFeatures.Count</span> ticked@(isOwner ? Html.Raw(" · <a href=\"/admin/features\" target=\"_blank\" rel=\"noopener\">manage the list</a>") : Html.Raw(""))</span>
+            </div>
+            @foreach (var group in features.GroupBy(f => f.Group))
+            {
+                <div class="small fw-bold text-uppercase text-muted-2 mt-2 mb-1" style="letter-spacing:.05em">@group.Key.DisplayName()</div>
+                <div class="row g-2">
+                    @foreach (var f in group)
+                    {
+                        <div class="col-6 col-md-4 col-xl-3">
+                            <label class="feature-check">
+                                <input type="checkbox" class="form-check-input" name="featureIds" value="@f.Id" checked="@selectedFeatures.Contains(f.Id)" />
+                                <i class="bi @(f.Icon ?? "bi-check2-circle")"></i>
+                                <span class="small">@f.Name@(f.IsActive ? "" : " (hidden)")</span>
+                            </label>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
 </div>
 
 <script>
@@ -179,6 +205,16 @@
         const sold = document.querySelector('[data-sold-price]');
         if (!select || !sold) return;
         select.addEventListener('change', () => { sold.hidden = select.value !== 'Sold'; });
+    })();
+
+    // Count of ticked features.
+    (function () {
+        const count = document.querySelector('[data-feature-count]');
+        if (!count) return;
+        document.addEventListener('change', e => {
+            if (e.target.name === 'featureIds')
+                count.textContent = document.querySelectorAll('input[name="featureIds"]:checked').length;
+        });
     })();
 
     // Number plate lookup: fills in empty fields from DVLA / DVSA (doesn't overwrite what you've typed).
@@ -193,6 +229,7 @@
             if (!el || value === null || value === undefined || value === '') return false;
             if (!overwrite && el.value && el.value.trim() !== '' && el.value !== '0') return false;
             el.value = value;
+            el.dispatchEvent(new Event('catalogue-sync'));
             return true;
         }
 

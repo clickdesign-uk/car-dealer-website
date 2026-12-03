@@ -1,7 +1,7 @@
 @model Seller
 @{
     ViewData["Title"] = Model.Name;
-    var logins = ViewData["Logins"] as List<AdminUser> ?? new List<AdminUser>();
+    var logins = ViewData["Logins"] as List<ApplicationUser> ?? new List<ApplicationUser>();
     var liveCars = ViewData["LiveCars"] as int? ?? 0;
     var allCars = ViewData["AllCars"] as int? ?? 0;
     var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
@@ -22,8 +22,7 @@
                 <h2><i class="bi bi-person-vcard text-primary me-2"></i>Details</h2>
             </div>
             <div class="a-card-body">
-                <form method="post" asp-action="Edit" asp-route-id="@Model.Id" enctype="multipart/form-data">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+                <form method="post" asp-action="Edit" asp-route-id="@Model.Id" enctype="multipart/form-data" novalidate>
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label asp-for="Type" class="form-label"></label>
@@ -49,7 +48,7 @@
                         </div>
                         <div class="col-md-6">
                             <label asp-for="WhatsApp" class="form-label">WhatsApp number</label>
-                            <input asp-for="WhatsApp" class="form-control" type="tel" />
+                            <partial name="_WhatsAppInput" model='("WhatsApp", Model.WhatsApp, (string?)null)' />
                         </div>
                         <div class="col-md-6">
                             <label asp-for="Website" class="form-label"></label>
@@ -65,9 +64,7 @@
                             <input asp-for="Postcode" class="form-control text-uppercase" />
                         </div>
                         <div class="col-12">
-                            <label asp-for="OpeningHours" class="form-label"></label>
-                            <input asp-for="OpeningHours" class="form-control" placeholder="Mon-Fri 9am-6pm | Sat 9am-5pm | Sun closed" />
-                            <div class="form-text">Separate lines with |</div>
+                            <partial name="_OpeningHoursEditor" model='(Model.OpeningHours, "Off: no opening hours are shown.")' />
                         </div>
                         <div class="col-12">
                             <label asp-for="About" class="form-label"></label>
@@ -116,14 +113,14 @@
                     @if (Model.Status != SellerStatus.Suspended)
                     {
                         <form method="post" asp-action="Suspend" asp-route-id="@Model.Id" class="d-grid"
-                              onsubmit="return confirm('Suspend this seller? Their cars will be hidden and they will be signed out.')">
+                              data-confirm="Their cars will be hidden and they will be signed out." data-confirm-title="Suspend @Model.Name?" data-confirm-ok="Suspend" data-confirm-style="danger">
                             <button type="submit" class="btn btn-light text-danger"><i class="bi bi-pause-circle me-1"></i>Suspend</button>
                         </form>
                     }
                     @if (allCars == 0)
                     {
                         <form method="post" asp-action="Delete" asp-route-id="@Model.Id" class="d-grid"
-                              onsubmit="return confirm('Delete this seller and their logins? This cannot be undone.')">
+                              data-confirm="Their logins are deleted too. This cannot be undone." data-confirm-title="Delete @Model.Name?" data-confirm-ok="Delete" data-confirm-style="danger">
                             <button type="submit" class="btn btn-light text-danger"><i class="bi bi-trash me-1"></i>Delete</button>
                         </form>
                     }
