@@ -1,0 +1,176 @@
+@model CarListViewModel
+@{
+    var s = Model.Search;
+    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    int[] prices = [1000, 2500, 5000, 7500, 10000, 12500, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000];
+    int[] mileages = [10000, 20000, 30000, 40000, 50000, 60000, 80000, 100000, 150000];
+    var years = Enumerable.Range(1990, DateTime.UtcNow.Year - 1990 + 1).Reverse().ToList();
+    var dealers = ViewData["Dealers"] as List<KeyValuePair<string, string>> ?? [];
+    var hasPrivate = Model.Cars.Any(c => c.Seller is { IsDealer: false }) || s.SellerType is not null;
+}
+<form method="get" asp-controller="Cars" asp-action="Index" id="filterForm" class="filter-card w-100" role="search" aria-label="Filter cars" data-live-filters>
+    <input type="hidden" name="Sort" value="@s.Sort" />
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0"><i class="bi bi-sliders me-2 text-primary"></i>Filters</h2>
+        @if (Model.RouteFor(1).Keys.Any(k => k is not (nameof(s.Page) or nameof(s.Sort))))
+        {
+            <a asp-controller="Cars" asp-action="Index" class="small fw-semibold" data-live-link>Clear all</a>
+        }
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="Keyword">Keyword</label>
+        <input type="search" class="form-control" id="Keyword" name="Keyword" value="@s.Keyword" placeholder="e.g. Golf, Qashqai" />
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="Make">Brand</label>
+        <select class="form-select" id="Make" name="Make" data-clears="Model,Variant">
+            <option value="">All brands</option>
+            @foreach (var x in Model.Makes)
+            {
+                <option value="@x" selected="@(x == s.Make)">@x</option>
+            }
+        </select>
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <label class="form-label" for="Model">Model</label>
+            <select class="form-select" id="Model" name="Model" data-clears="Variant" disabled="@(Model.Models.Count == 0)">
+                <option value="">Any</option>
+                @foreach (var x in Model.Models)
+                {
+                    <option value="@x" selected="@(x == s.Model)">@x</option>
+                }
+            </select>
+        </div>
+        <div class="col-6">
+            <label class="form-label" for="Variant">Variant</label>
+            <select class="form-select" id="Variant" name="Variant" disabled="@(Model.Variants.Count == 0)">
+                <option value="">Any</option>
+                @foreach (var x in Model.Variants)
+                {
+                    <option value="@x" selected="@(x == s.Variant)">@x</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="row g-2 mb-3">
+        @foreach (var (name, label, value) in new[] { ("MinYear", "Year from", s.MinYear), ("MaxYear", "Year to", s.MaxYear) })
+        {
+            <div class="col-6">
+                <label class="form-label" for="@name">@label</label>
+                <select class="form-select" id="@name" name="@name">
+                    <option value="">Any</option>
+                    @foreach (var y in years)
+                    {
+                        <option value="@y" selected="@(value == y)">@y</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+    <div class="row g-2 mb-3">
+        @foreach (var (name, label, value) in new[] { ("MinPrice", "Min price", s.MinPrice), ("MaxPrice", "Max price", s.MaxPrice) })
+        {
+            <div class="col-6">
+                <label class="form-label" for="@name">@label</label>
+                <select class="form-select" id="@name" name="@name">
+                    <option value="">Any</option>
+                    @foreach (var p in prices)
+                    {
+                        <option value="@p" selected="@(value == p)">@(p.ToString("C0", uk))</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <label class="form-label" for="FuelType">Fuel</label>
+            <select class="form-select" id="FuelType" name="FuelType">
+                <option value="">Any</option>
+                @foreach (var x in Enum.GetValues<FuelType>())
+                {
+                    <option value="@x" selected="@(s.FuelType == x)">@x.DisplayName()</option>
+                }
+            </select>
+        </div>
+        <div class="col-6">
+            <label class="form-label" for="Transmission">Gearbox</label>
+            <select class="form-select" id="Transmission" name="Transmission">
+                <option value="">Any</option>
+                @foreach (var x in Enum.GetValues<Transmission>())
+                {
+                    <option value="@x" selected="@(s.Transmission == x)">@x.DisplayName()</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="BodyType">Body type</label>
+        <select class="form-select" id="BodyType" name="BodyType">
+            <option value="">Any</option>
+            @foreach (var x in Enum.GetValues<BodyType>())
+            {
+                <option value="@x" selected="@(s.BodyType == x)">@x.DisplayName()</option>
+            }
+        </select>
+    </div>
+    <div class="mb-3">
+        <span class="form-label d-block">Engine size (cc)</span>
+        <div class="row g-2">
+            <div class="col-6"><input type="number" class="form-control" name="MinEngine" value="@s.MinEngine" min="0" placeholder="Min" aria-label="Minimum engine size" /></div>
+            <div class="col-6"><input type="number" class="form-control" name="MaxEngine" value="@s.MaxEngine" min="0" placeholder="Max" aria-label="Maximum engine size" /></div>
+        </div>
+    </div>
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <label class="form-label" for="MaxMileage">Max mileage</label>
+            <select class="form-select" id="MaxMileage" name="MaxMileage">
+                <option value="">Any</option>
+                @foreach (var x in mileages)
+                {
+                    <option value="@x" selected="@(s.MaxMileage == x)">@x.ToString("N0", uk)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6">
+            <label class="form-label" for="Colour">Colour</label>
+            <select class="form-select" id="Colour" name="Colour">
+                <option value="">Any</option>
+                @foreach (var x in Model.Colours)
+                {
+                    <option value="@x" selected="@(x == s.Colour)">@x</option>
+                }
+            </select>
+        </div>
+    </div>
+    @if (dealers.Count > 0 || hasPrivate)
+    {
+        <div class="mb-3">
+            <label class="form-label" for="SellerType">Sold by</label>
+            <select class="form-select" id="SellerType" name="SellerType">
+                <option value="">Dealers and private sellers</option>
+                <option value="Dealer" selected="@(s.SellerType == SellerType.Dealer)">Dealers only</option>
+                <option value="Private" selected="@(s.SellerType == SellerType.Private)">Private sellers only</option>
+            </select>
+        </div>
+    }
+    @if (dealers.Count > 1)
+    {
+        <div class="mb-3">
+            <label class="form-label" for="Dealer">Dealer</label>
+            <select class="form-select" id="Dealer" name="Dealer">
+                <option value="">Any dealer</option>
+                @foreach (var d in dealers)
+                {
+                    <option value="@d.Key" selected="@(d.Key == s.Dealer)">@d.Value</option>
+                }
+            </select>
+        </div>
+    }
+    <div class="form-check form-switch mb-4">
+        <input class="form-check-input" type="checkbox" role="switch" id="Ulez" name="Ulez" value="true" checked="@s.Ulez" />
+        <label class="form-check-label fw-semibold" for="Ulez">ULEZ compliant only</label>
+    </div>
+    <button type="submit" class="btn btn-primary w-100" data-no-loading="1"><i class="bi bi-search me-2"></i>Show results</button>
+</form>

@@ -4,19 +4,27 @@
 @inject Microsoft.Extensions.Options.IOptions<DemoOptions> DemoSettings
 @inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
 @inject Microsoft.Extensions.Options.IOptions<PreviewOptions> PreviewSettings
+@inject CarDealer.Web.Services.CurrentCustomer Customer
 @{
     var dealer = DealerSettings.Value;
     var market = MarketSettings.Value;
     var isMarket = market.Enabled;
-    var title = ViewData["Title"] is string t && t.Length > 0 ? t + " | " + dealer.Name : dealer.Name;
+    var title = ViewData["Title"] is string t && t.Length > 0 ? t + " | " + dealer.Name : (dealer.MetaTitle ?? dealer.Name);
     var description = ViewData["Description"] as string
+                      ?? dealer.MetaDescription
                       ?? dealer.Tagline
                       ?? $"Quality used cars for sale at {dealer.Name}.";
+    var customerName = await Customer.NameAsync();
+    var accountName = customerName ?? (User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff)
+        ? User.FindFirst(AppClaimsPrincipalFactory.DisplayNameClaim)?.Value ?? User.Identity?.Name : null);
+    var savedCount = customerName is null ? 0 : (await Customer.SavedCarIdsAsync()).Count;
+    var social = dealer.SocialLinks;
     var canonical = ViewData["Canonical"] as string ?? SiteUrl.Absolute(Context.Request, Context.Request.Path);
     var ogImage = ViewData["OgImage"] as string;
     var path = Context.Request.Path.Value ?? "/";
     var noIndex = DemoSettings.Value.Enabled || PreviewSettings.Value.Enabled || Context.Request.Path.StartsWithSegments("/admin") || ViewData["NoIndex"] is true;
-    var isAuthed = User.Identity?.IsAuthenticated == true;
+    // Signed in to the admin (administrator or staff); customers are handled separately below.
+    var isAuthed = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff);
     var addressOneLine = dealer.AddressOneLine;
     var logo = Branding.LogoUrl;
     var theme = Branding.ThemeCss;
@@ -30,6 +38,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>@title</title>
     <meta name="description" content="@description" />
+    @if (!string.IsNullOrWhiteSpace(dealer.MetaKeywords))
+    {
+        <meta name="keywords" content="@dealer.MetaKeywords" />
+    }
+    @if (!string.IsNullOrWhiteSpace(dealer.GoogleSiteVerification))
+    {
+        <meta name="google-site-verification" content="@dealer.GoogleSiteVerification" />
+    }
     <meta name="theme-color" content="#0b1324" />
     @if (noIndex)
     {
@@ -68,30 +84,34 @@
     <partial name="_DemoBanner" />
     <a href="#main" class="visually-hidden-focusable position-absolute top-0 start-0 m-2 btn btn-dark" style="z-index:2000">Skip to content</a>
 
-    @if (!string.IsNullOrWhiteSpace(dealer.Phone) || !string.IsNullOrWhiteSpace(dealer.Email) || addressOneLine is not null || dealer.HoursLines.Count > 0)
+    @* Top bar: phone, email and opening times on the left, social media on the right (phones: times and social only) *@
+    @if (!string.IsNullOrWhiteSpace(dealer.Phone) || !string.IsNullOrWhiteSpace(dealer.Email) || dealer.HoursLines.Count > 0 || social.Count > 0)
     {
-        <div class="site-topbar d-none d-md-block">
+        <div class="site-topbar">
             <div class="container d-flex justify-content-between align-items-center py-2 gap-3">
-                <div class="d-flex gap-4">
+                <div class="d-flex gap-4 min-w-0">
                     @if (!string.IsNullOrWhiteSpace(dealer.Phone))
                     {
-                        <a href="tel:@dealer.PhoneLink"><i class="bi bi-telephone me-1"></i>@dealer.Phone</a>
+                        <a class="text-nowrap d-none d-md-inline" href="tel:@dealer.PhoneLink"><i class="bi bi-telephone me-1"></i>@dealer.Phone</a>
                     }
                     @if (!string.IsNullOrWhiteSpace(dealer.Email))
                     {
-                        <a href="mailto:@dealer.Email"><i class="bi bi-envelope me-1"></i>@dealer.Email</a>
+                        <a class="text-nowrap d-none d-lg-inline" href="mailto:@dealer.Email"><i class="bi bi-envelope me-1"></i>@dealer.Email</a>
                     }
-                </div>
-                <div class="d-flex gap-4 text-truncate">
                     @if (dealer.HoursLines.Count > 0)
                     {
-                        <span class="text-truncate"><i class="bi bi-clock me-1"></i>@dealer.HoursLines[0]</span>
-                    }
-                    @if (addressOneLine is not null)
-                    {
-                        <a class="text-truncate" href="@(dealer.DirectionsUrl ?? "#")" target="_blank" rel="noopener"><i class="bi bi-geo-alt me-1"></i>@addressOneLine</a>
+                        <span class="text-truncate" title="@string.Join(", ", dealer.HoursLines)"><i class="bi bi-clock me-1"></i>@string.Join(" · ", dealer.HoursLines)</span>
                     }
                 </div>
+                @if (social.Count > 0)
+                {
+                    <div class="d-flex gap-3 flex-shrink-0">
+                        @foreach (var s in social)
+                        {
+                            <a href="@s.Url" target="_blank" rel="noopener" aria-label="@dealer.Name on @s.Name" title="@s.Name"><i class="bi @s.Icon"></i></a>
+                        }
+                    </div>
+                }
             </div>
         </div>
     }
@@ -124,20 +144,50 @@
                             <li class="nav-item"><a class="nav-link @(On("/sell") ? "active" : "")" asp-controller="Sell" asp-action="Index">Sell your car</a></li>
                         }
                     }
+                    @if (dealer.HasAboutPage)
+                    {
+                        <li class="nav-item"><a class="nav-link @(On("/about") ? "active" : "")" asp-controller="Home" asp-action="About">About</a></li>
+                    }
                     <li class="nav-item"><a class="nav-link @(On("/contact") ? "active" : "")" asp-controller="Contact" asp-action="Index">Contact</a></li>
-                    @if (isAuthed)
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-controller="AdminCars" asp-action="Index"><i class="bi bi-speedometer2 me-1"></i>@(isMarket ? "My account" : "Admin")</a></li>
-                    }
-                    else if (isMarket)
-                    {
-                        <li class="nav-item"><a class="nav-link" asp-controller="AdminAccount" asp-action="Login"><i class="bi bi-person-circle me-1"></i>Sign in</a></li>
-                    }
                 </ul>
                 <div class="d-flex align-items-center gap-2">
                     @if (!string.IsNullOrWhiteSpace(dealer.Phone))
                     {
                         <a href="tel:@dealer.PhoneLink" class="btn btn-light d-none d-xl-inline-flex"><i class="bi bi-telephone me-2"></i>@dealer.Phone</a>
+                    }
+                    @if (accountName is not null)
+                    {
+                        <div class="dropdown">
+                            <button class="btn btn-light dropdown-toggle d-inline-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Your account">
+                                <span class="tab-avatar-sm">@accountName[..1].ToUpperInvariant()</span><span class="d-none d-xl-inline">@accountName.Split(' ', '@')[0]</span>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                @if (isAuthed)
+                                {
+                                    <li><a class="dropdown-item" asp-controller="AdminDashboard" asp-action="Index"><i class="bi bi-speedometer2 me-2"></i>@(isMarket ? "Seller dashboard" : "Admin dashboard")</a></li>
+                                    <li><a class="dropdown-item" asp-controller="AdminCars" asp-action="Index"><i class="bi bi-car-front me-2"></i>Manage cars</a></li>
+                                    <li><a class="dropdown-item" asp-controller="AdminEnquiries" asp-action="Index"><i class="bi bi-chat-left-text me-2"></i>Enquiries</a></li>
+                                    <li><a class="dropdown-item" asp-controller="AdminAccount" asp-action="Password"><i class="bi bi-key me-2"></i>Change password</a></li>
+                                }
+                                else
+                                {
+                                <li><a class="dropdown-item" href="/my-account"><i class="bi bi-grid me-2"></i>My account</a></li>
+                                <li><a class="dropdown-item" href="/my-account/saved"><i class="bi bi-heart me-2"></i>Saved cars <span class="badge text-bg-light border ms-1" data-saved-count hidden="@(savedCount == 0)">@savedCount</span></a></li>
+                                <li><a class="dropdown-item" href="/my-account/enquiries"><i class="bi bi-chat-left-text me-2"></i>My enquiries</a></li>
+                                    <li><a class="dropdown-item" href="/my-account/profile"><i class="bi bi-gear me-2"></i>Profile settings</a></li>
+                                }
+                                <li><hr class="dropdown-divider" /></li>
+                                <li>
+                                    <form method="post" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" class="m-0">
+                                        <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    }
+                    else
+                    {
+                        <a href="/Identity/Account/Login" class="btn btn-light"><i class="bi bi-person-circle me-1"></i>Sign in</a>
                     }
                     <a asp-controller="Cars" asp-action="Index" class="btn btn-primary"><i class="bi bi-search me-2"></i>Find a Car</a>
                 </div>
@@ -156,7 +206,16 @@
                     <a class="d-flex align-items-center gap-2 mb-3 text-white fw-800 fs-4 display-font" asp-controller="Home" asp-action="Index">
                         <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>@dealer.Name
                     </a>
-                    <p class="mb-0">@(dealer.Tagline ?? "Quality used cars, honestly priced, with full MOT history on every car.")</p>
+                    <p class="mb-0">@(dealer.FooterAbout ?? dealer.Tagline ?? "Quality used cars, honestly priced, with full MOT history on every car.")</p>
+                    @if (social.Count > 0)
+                    {
+                        <div class="d-flex gap-2 mt-3 footer-social">
+                            @foreach (var s in social)
+                            {
+                                <a href="@s.Url" target="_blank" rel="noopener" class="btn btn-icon btn-sm" aria-label="@dealer.Name on @s.Name" title="@s.Name"><i class="bi @s.Icon"></i></a>
+                            }
+                        </div>
+                    }
                 </div>
                 <div class="col-6 col-lg-3">
                     <h5>Explore</h5>
@@ -176,7 +235,12 @@
                                 <li><a asp-controller="Sell" asp-action="Join">List your dealership</a></li>
                             }
                         }
+                        @if (dealer.HasAboutPage)
+                        {
+                            <li><a asp-controller="Home" asp-action="About">About us</a></li>
+                        }
                         <li><a asp-controller="Contact" asp-action="Index">Contact us</a></li>
+                        <li><a href="/my-account">@(customerName is null ? "Your account" : "My account")</a></li>
                     </ul>
                 </div>
                 <div class="col-6 col-lg-4">
@@ -218,7 +282,7 @@
             }
             <p class="small mt-3 mb-0" style="opacity:.6">Mileage is shown in miles. Vehicle details are given in good faith - please confirm the specification, MOT and history before buying.</p>
             <div class="footer-bottom d-flex flex-column flex-md-row justify-content-between gap-2">
-                <span>&copy; @DateTime.UtcNow.Year @dealer.Name</span>
+                <span>&copy; @DateTime.UtcNow.Year @(dealer.FooterCopyright ?? dealer.Name)</span>
                 <span>
                     <a asp-controller="Home" asp-action="Privacy">Privacy</a> &middot;
                     @if (isMarket)
@@ -238,14 +302,8 @@
     <nav class="site-tabbar d-lg-none" aria-label="Quick navigation">
         <a asp-controller="Home" asp-action="Index" class="@(On("/") ? "active" : "")"><i class="bi @(On("/") ? "bi-house-door-fill" : "bi-house-door")"></i><span>Home</span></a>
         <a asp-controller="Cars" asp-action="Index" class="@(On("/cars") ? "active" : "")"><i class="bi @(On("/cars") ? "bi-car-front-fill" : "bi-car-front")"></i><span>Cars</span></a>
-        @if (!string.IsNullOrWhiteSpace(dealer.Phone))
-        {
-            <a href="tel:@dealer.PhoneLink"><i class="bi bi-telephone"></i><span>Call</span></a>
-        }
-        else
-        {
-            <a href="/cars?Sort=price-asc"><i class="bi bi-tag"></i><span>Deals</span></a>
-        }
+        @{ var onSaved = On("/my-account/saved"); }
+        <a href="@(customerName is null ? "/Identity/Account/Login?ReturnUrl=%2Fmy-account%2Fsaved" : "/my-account/saved")" class="@(onSaved ? "active" : "")"><i class="bi @(onSaved ? "bi-heart-fill" : "bi-heart")"></i><span>Saved</span></a>
         @if (isMarket && market.PrivateSellers)
         {
             <a asp-controller="Sell" asp-action="Index" class="@(On("/sell") ? "active" : "")"><i class="bi @(On("/sell") ? "bi-tag-fill" : "bi-tag")"></i><span>Sell</span></a>
@@ -254,15 +312,30 @@
         {
             <a asp-controller="Contact" asp-action="Index" class="@(On("/contact") ? "active" : "")"><i class="bi @(On("/contact") ? "bi-chat-dots-fill" : "bi-chat-dots")"></i><span>Contact</span></a>
         }
-        @if (isAuthed)
+        @if (customerName is not null)
         {
-            <a asp-controller="AdminCars" asp-action="Index"><span class="tab-avatar">@((User.Identity!.Name ?? "A")[..1].ToUpperInvariant())</span><span>Admin</span></a>
+            var onAccount = On("/my-account") && !onSaved;
+            <a href="/my-account" class="@(onAccount ? "active" : "")"><span class="tab-avatar">@customerName[..1].ToUpperInvariant()</span><span>Account</span></a>
+        }
+        else if (isAuthed)
+        {
+            <a asp-controller="AdminDashboard" asp-action="Index"><span class="tab-avatar">@((User.Identity!.Name ?? "A")[..1].ToUpperInvariant())</span><span>Admin</span></a>
         }
         else
         {
-            <a asp-controller="AdminAccount" asp-action="Login" class="@(On("/admin") ? "active" : "")"><i class="bi bi-person-circle"></i><span>@(isMarket ? "Sign in" : "Dealer")</span></a>
+            <a href="/Identity/Account/Login" class="@(On("/Identity") ? "active" : "")"><i class="bi @(On("/Identity") ? "bi-person-fill" : "bi-person")"></i><span>Sign in</span></a>
         }
     </nav>
+
+    @* Messages after a redirect (signed in, saved, ...) *@
+    @if (TempData["Message"] is string flash)
+    {
+        <div class="toast-stack" aria-live="polite">
+            <div class="sm-toast success" role="status" data-flash><i class="bi bi-check-circle-fill text-success"></i><div>@flash</div></div>
+        </div>
+    }
+    @* Token for the heart (save car) buttons *@
+    <form id="antiforgery" class="d-none" aria-hidden="true">@Html.AntiForgeryToken()</form>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

@@ -1,28 +1,43 @@
-@model List<Enquiry>
+@model PagedList<Enquiry>
 @inject CarDealer.Web.Services.CurrentUser Me
 @{
     ViewData["Title"] = "Enquiries";
-    var all = ViewData["All"] is true;
-    var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+    var filter = ViewData["StatusFilter"] as string;
+    var counts = ViewData["Counts"] as Dictionary<EnquiryStatus, int> ?? [];
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var toolbar = new ListToolbarModel(ViewData["Search"] as string, Model.TotalCount, Model.TotalCount == 1 ? "enquiry" : "enquiries",
+        "Search name, email, phone or car", ListSort.EnquiryOptions, Model.PageSize);
+    string Tab(string? value) => Context.Request.WithQuery(("status", value), ("all", null), ("page", null));
+    var waiting = counts.GetValueOrDefault(EnquiryStatus.New);
 }
 
 <div class="status-tabs mb-3">
-    <a class="@(all ? "" : "active")" asp-action="Index">Waiting for a reply</a>
-    <a class="@(all ? "active" : "")" asp-action="Index" asp-route-all="true">All enquiries</a>
+    <a class="@(filter is null or "New" ? "active" : "")" href="@Tab(null)">Waiting for a reply@(waiting > 0 ? $" ({waiting})" : "")</a>
+    @foreach (var s in Enum.GetValues<EnquiryStatus>().Where(s => s != EnquiryStatus.New))
+    {
+        <a class="@(filter == s.ToString() ? "active" : "")" href="@Tab(s.ToString())">@s.DisplayName()@(counts.GetValueOrDefault(s) > 0 ? $" ({counts[s]})" : "")</a>
+    }
+    <a class="@(filter == "all" ? "active" : "")" href="@Tab("all")">All</a>
 </div>
 
-@if (Model.Count == 0)
+<div class="a-card mb-3">
+    <div class="a-card-header">
+        <partial name="_ListToolbar" model="toolbar" />
+    </div>
+</div>
+
+@if (Model.TotalCount == 0)
 {
     <div class="a-card">
         <div class="a-card-body text-center py-5">
             <i class="bi bi-inbox fs-1 text-muted-2"></i>
-            <p class="mt-2 mb-0">@(all ? "No enquiries yet." : "You're all caught up - nothing waiting for a reply.")</p>
+            <p class="mt-2 mb-0">@(!string.IsNullOrWhiteSpace(toolbar.Search) ? "No enquiries match your search." : filter is null or "New" ? "You're all caught up - nothing waiting for a reply." : "No enquiries here.")</p>
         </div>
     </div>
 }
 
 <div class="d-grid gap-3">
-    @foreach (var e in Model)
+    @foreach (var e in Model.Items)
     {
         var subject = Uri.EscapeDataString("Re: " + (e.CarTitle ?? "your enquiry"));
         <div class="a-card enquiry-card @(e.Handled ? "handled" : "")">
@@ -32,17 +47,14 @@
                         <span class="avatar">@e.Name[..1].ToUpperInvariant()</span>
                         <div class="lh-sm">
                             <div class="fw-semibold text-ink">
-                                @e.Name
-                                @if (e.Handled)
+                                <a asp-action="Details" asp-route-id="@e.Id" class="text-ink">@e.Name</a>
+                                <span class="badge @e.Status.Badge() ms-1">@e.Status.DisplayName()</span>
+                                @if (e.CustomerId is not null)
                                 {
-                                    <span class="badge text-bg-success ms-1">Replied</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-primary ms-1">New</span>
+                                    <span class="badge text-bg-light border ms-1" title="Sent while signed in to their account"><i class="bi bi-person-check me-1"></i>Customer</span>
                                 }
                             </div>
-                            <div class="small text-muted-2">@e.CreatedAt.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm", uk)</div>
+                            <div class="small text-muted-2">@e.CreatedAt.UkDate(withTime: true) · @e.CreatedAt.TimeAgo()</div>
                         </div>
                     </div>
                     <div class="small text-end">
@@ -68,10 +80,11 @@
                 <div class="enquiry-message mb-3">@e.Message</div>
 
                 <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <a class="btn btn-sm btn-primary" href="mailto:@(e.Email)?subject=@subject"><i class="bi bi-reply me-1"></i>Reply by email</a>
+                    <a class="btn btn-sm btn-primary" asp-action="Details" asp-route-id="@e.Id"><i class="bi bi-box-arrow-in-up-right me-1"></i>Open</a>
+                    <a class="btn btn-sm btn-light" href="mailto:@(e.Email)?subject=@subject"><i class="bi bi-reply me-1"></i>Email</a>
                     @if (e.Phone is not null)
                     {
-                        <a class="btn btn-sm btn-light" href="tel:@e.Phone"><i class="bi bi-telephone me-1"></i>@e.Phone</a>
+                        <a class="btn btn-sm btn-light" href="tel:@DisplayHelpers.TelLink(e.Phone)"><i class="bi bi-telephone me-1"></i>@e.Phone</a>
                     }
                     <span class="small text-muted-2 text-break">@e.Email</span>
                     @if (!e.EmailSent)
@@ -79,7 +92,8 @@
                         <span class="small text-muted-2" title="Set up SMTP to get enquiries by email"><i class="bi bi-envelope-slash me-1"></i>not emailed</span>
                     }
                     <div class="ms-auto d-flex gap-1">
-                        <form method="post" asp-action="ToggleHandled" asp-route-id="@e.Id" asp-route-all="@all" class="m-0">
+                        <form method="post" asp-action="ToggleHandled" asp-route-id="@e.Id" class="m-0">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
                             <button type="submit" class="btn btn-sm btn-light" data-no-loading="1">
                                 @if (e.Handled)
                                 {
@@ -91,13 +105,24 @@
                                 }
                             </button>
                         </form>
-                        <form method="post" asp-action="Delete" asp-route-id="@e.Id" asp-route-all="@all" class="m-0"
-                              onsubmit="return confirm('Delete this enquiry?')">
-                            <button type="submit" class="btn btn-sm btn-ghost text-danger" aria-label="Delete enquiry" title="Delete" data-no-loading="1"><i class="bi bi-trash"></i></button>
-                        </form>
+                        @if (Me.IsAdmin)
+                        {
+                            <form method="post" asp-action="Delete" asp-route-id="@e.Id" class="m-0"
+                                  data-confirm="The enquiry from @e.Name and its notes are deleted. This cannot be undone." data-confirm-title="Delete this enquiry?" data-confirm-ok="Delete" data-confirm-style="danger">
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="btn btn-sm btn-ghost text-danger" aria-label="Delete enquiry" title="Delete" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                            </form>
+                        }
                     </div>
                 </div>
             </div>
         </div>
     }
 </div>
+
+@if (Model.TotalPages > 1)
+{
+    <div class="a-card mt-3">
+        <partial name="_AdminPager" model="new PagerModel(Model.Page, Model.TotalPages, Model.FirstItemIndex, Model.LastItemIndex, Model.TotalCount)" />
+    </div>
+}

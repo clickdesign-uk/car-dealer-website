@@ -3,8 +3,12 @@
 @using CarDealer.Web.Services.VehicleData
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
 @inject SiteUrl SiteUrl
+@inject CurrentCustomer Customer
 @{
     var dealer = DealerSettings.Value;
+    var saved = (await Customer.SavedCarIdsAsync()).Contains(Model.Id);
+    var features = Model.Features.Where(f => f.Feature is { IsActive: true }).Select(f => f.Feature!)
+        .OrderBy(f => f.Group).ThenBy(f => f.SortOrder).ThenBy(f => f.Name).ToList();
     var photos = Model.Photos.OrderBy(p => p.SortOrder).ToList();
     var mot = ViewData["Mot"] as MotHistory;
     var enquiry = ViewData["Enquiry"] as EnquiryForm ?? new EnquiryForm { CarId = Model.Id };
@@ -33,7 +37,7 @@
     // Rows for the specification table (only the ones we know).
     var specs = new List<(string Label, string? Value)>
     {
-        ("Make", Model.Make),
+        ("Brand", Model.Make),
         ("Model", Model.Model),
         ("Variant", Model.Variant),
         ("Year", Model.Year.ToString()),
@@ -110,6 +114,12 @@
                 </div>
             }
 
+            @* ---------- Save / share ---------- *@
+            <div class="d-flex gap-2 mb-3">
+                <button type="button" class="btn btn-light fav-btn position-static @(saved ? "active" : "")" style="width:auto;height:auto;border-radius:10px;padding:.6rem 1rem" data-car-id="@Model.Id" aria-pressed="@(saved ? "true" : "false")"><i class="bi bi-heart me-1"></i><span class="fav-label">@(saved ? "Saved" : "Save")</span></button>
+                <button type="button" class="btn btn-light" data-share-url="@pageUrl" data-share-title="@Model.Title"><i class="bi bi-share me-1"></i>Share</button>
+            </div>
+
             @* ---------- Key facts (phones see these under the photos) ---------- *@
             <div class="detail-card">
                 <h2><i class="bi bi-info-circle"></i>Overview</h2>
@@ -132,6 +142,23 @@
                     }
                 </div>
             </div>
+
+            @if (features.Count > 0)
+            {
+                <div class="detail-card">
+                    <h2><i class="bi bi-stars"></i>Features &amp; Equipment</h2>
+                    @foreach (var group in features.GroupBy(f => f.Group))
+                    {
+                        <div class="feature-group-title">@group.Key.DisplayName()</div>
+                        <div class="row g-2">
+                            @foreach (var f in group)
+                            {
+                                <div class="col-6 col-md-4"><div class="feature-item"><i class="bi @(f.Icon ?? "bi-check2-circle")"></i>@f.Name</div></div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
 
             @if (!string.IsNullOrWhiteSpace(Model.Description))
             {
@@ -249,16 +276,9 @@
                             <a class="btn btn-outline-primary" href="#enquire"><i class="bi bi-chat-left-text me-2"></i>Send an enquiry</a>
                         </div>
                     }
-                    else
+                    else if (!Model.IsSample)
                     {
-                        if (Model.IsSample)
-                        {
-                            <div class="alert alert-warning mb-0 small"><strong>Example listing.</strong> This car is shown to demonstrate the site and is not for sale.</div>
-                        }
-                        else
-                        {
                         <div class="alert alert-secondary mb-0 small">This car has been sold. <a asp-controller="Cars" asp-action="Index" asp-route-Make="@Model.Make">See other @Model.Make cars</a>.</div>
-                        }
                     }
                 </div>
 

@@ -1,0 +1,92 @@
+@model SiteSettings
+@{
+    ViewData["Title"] = "Website settings";
+    var d = ViewData["Defaults"] as DealerOptions ?? new DealerOptions();
+    // Placeholder = the value from the server configuration, used when the box is left empty.
+    string Ph(string? fromConfig, string fallback = "") => string.IsNullOrWhiteSpace(fromConfig) ? fallback : fromConfig.Replace("\n", " / ");
+}
+@section Actions {
+    <a href="/" target="_blank" rel="noopener" class="btn btn-light btn-sm"><i class="bi bi-box-arrow-up-right me-1"></i>View website</a>
+}
+
+<form method="post" asp-action="Index" novalidate>
+    <p class="small text-muted-2"><i class="bi bi-info-circle me-1"></i>Leave a box empty to use the value from the server settings (shown in grey). Changes go live as soon as you save.
+        @if (Model.UpdatedAt is DateTime updated)
+        {
+            <span>Last saved @updated.UkDate(withTime: true)@(Model.UpdatedBy is null ? "" : " by " + Model.UpdatedBy).</span>
+        }
+    </p>
+
+    <div class="row g-4">
+        <div class="col-xl-6">
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2><i class="bi bi-shop text-primary me-2"></i>Business</h2></div>
+                <div class="a-card-body row g-3">
+                    <div class="col-md-6"><label asp-for="Name" class="form-label">Website / business name</label><input asp-for="Name" class="form-control" placeholder="@Ph(d.Name)" /><span asp-validation-for="Name" class="text-danger small"></span></div>
+                    <div class="col-md-6"><label asp-for="Tagline" class="form-label">Tagline</label><input asp-for="Tagline" class="form-control" placeholder="@Ph(d.Tagline, "e.g. Quality used cars in your town")" /></div>
+                    <div class="col-md-6"><label asp-for="Phone" class="form-label">Phone</label><input asp-for="Phone" class="form-control" type="tel" placeholder="@Ph(d.Phone)" /></div>
+                    <div class="col-md-6"><label asp-for="Email" class="form-label">Email for enquiries</label><input asp-for="Email" class="form-control" type="email" placeholder="@Ph(d.Email)" /></div>
+                    <div class="col-12"><label asp-for="WhatsApp" class="form-label">WhatsApp</label><partial name="_WhatsAppInput" model='("WhatsApp", Model.WhatsApp, Ph(d.WhatsApp, "7700 900123"))' /></div>
+                    <div class="col-12"><label asp-for="Address" class="form-label">Address</label><textarea asp-for="Address" class="form-control" rows="3" placeholder="@Ph(d.Address, "One line each")"></textarea></div>
+                    <div class="col-12"><partial name="_OpeningHoursEditor" model='(Model.OpeningHours, string.IsNullOrWhiteSpace(d.OpeningHours) ? "Off: no opening hours are shown." : "Off: the server settings are used (" + Ph(d.OpeningHours) + ").")' /></div>
+                    <div class="col-12"><label asp-for="MapUrl" class="form-label">Google Maps link (optional)</label><input asp-for="MapUrl" class="form-control" placeholder="@Ph(d.MapUrl, "Made from the address if empty")" /><span asp-validation-for="MapUrl" class="text-danger small"></span></div>
+                    <div class="col-md-6">
+                        <label asp-for="PrimaryColour" class="form-label">Brand colour</label>
+                        <div class="input-group">
+                            <input type="color" class="form-control form-control-color" value="@(Model.PrimaryColour ?? d.PrimaryColour ?? "#d62839")" aria-label="Pick a colour" oninput="document.getElementById('PrimaryColour').value = this.value" />
+                            <input asp-for="PrimaryColour" class="form-control" placeholder="@Ph(d.PrimaryColour, "#d62839 (default red)")" />
+                        </div>
+                        <span asp-validation-for="PrimaryColour" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12"><label asp-for="FcaStatement" class="form-label">Finance wording (FCA), shown in the footer</label><textarea asp-for="FcaStatement" class="form-control" rows="2" placeholder="@Ph(d.FcaStatement, "Only if you offer finance")"></textarea></div>
+                </div>
+            </div>
+
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2><i class="bi bi-share text-primary me-2"></i>Social media</h2></div>
+                <div class="a-card-body row g-3">
+                    <div class="col-md-6"><label asp-for="FacebookUrl" class="form-label"><i class="bi bi-facebook me-1"></i>Facebook</label><input asp-for="FacebookUrl" class="form-control" placeholder="https://facebook.com/..." /><span asp-validation-for="FacebookUrl" class="text-danger small"></span></div>
+                    <div class="col-md-6"><label asp-for="InstagramUrl" class="form-label"><i class="bi bi-instagram me-1"></i>Instagram</label><input asp-for="InstagramUrl" class="form-control" placeholder="https://instagram.com/..." /><span asp-validation-for="InstagramUrl" class="text-danger small"></span></div>
+                    <div class="col-md-6"><label asp-for="TwitterUrl" class="form-label"><i class="bi bi-twitter-x me-1"></i>X (Twitter)</label><input asp-for="TwitterUrl" class="form-control" placeholder="https://x.com/..." /><span asp-validation-for="TwitterUrl" class="text-danger small"></span></div>
+                    <div class="col-md-6"><label asp-for="YouTubeUrl" class="form-label"><i class="bi bi-youtube me-1"></i>YouTube</label><input asp-for="YouTubeUrl" class="form-control" placeholder="https://youtube.com/..." /><span asp-validation-for="YouTubeUrl" class="text-danger small"></span></div>
+                    <div class="col-md-6"><label asp-for="TikTokUrl" class="form-label"><i class="bi bi-tiktok me-1"></i>TikTok</label><input asp-for="TikTokUrl" class="form-control" placeholder="@("https://tiktok.com/@yourname")" /><span asp-validation-for="TikTokUrl" class="text-danger small"></span></div>
+                    <div class="col-md-6"><label asp-for="LinkedInUrl" class="form-label"><i class="bi bi-linkedin me-1"></i>LinkedIn</label><input asp-for="LinkedInUrl" class="form-control" placeholder="https://linkedin.com/company/..." /><span asp-validation-for="LinkedInUrl" class="text-danger small"></span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-6">
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2><i class="bi bi-house text-primary me-2"></i>Home page banner</h2></div>
+                <div class="a-card-body row g-3">
+                    <div class="col-12"><label asp-for="BannerTitle" class="form-label">Heading</label><input asp-for="BannerTitle" class="form-control" placeholder="@Ph(d.BannerTitle, "e.g. Find the car that moves you")" /></div>
+                    <div class="col-12"><label asp-for="BannerSubtitle" class="form-label">Text under the heading</label><textarea asp-for="BannerSubtitle" class="form-control" rows="2" placeholder="@Ph(d.BannerSubtitle, "e.g. Hand-picked used cars, inspected and ready to drive away.")"></textarea></div>
+                </div>
+            </div>
+
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2><i class="bi bi-google text-primary me-2"></i>Google &amp; sharing</h2></div>
+                <div class="a-card-body row g-3">
+                    <div class="col-12"><label asp-for="MetaTitle" class="form-label">Home page title</label><input asp-for="MetaTitle" class="form-control" maxlength="150" placeholder="@Ph(d.MetaTitle, "e.g. Smith Motors - Quality Used Cars for Sale")" /></div>
+                    <div class="col-12"><label asp-for="MetaDescription" class="form-label">Description</label><textarea asp-for="MetaDescription" class="form-control" rows="2" maxlength="300" placeholder="@Ph(d.MetaDescription, "One or two sentences shown under your site in Google")"></textarea></div>
+                    <div class="col-md-7"><label asp-for="MetaKeywords" class="form-label">Keywords</label><input asp-for="MetaKeywords" class="form-control" placeholder="used cars, car dealer" /></div>
+                    <div class="col-md-5"><label asp-for="GoogleSiteVerification" class="form-label">Google verification code</label><input asp-for="GoogleSiteVerification" class="form-control" placeholder="From Search Console" /></div>
+                </div>
+            </div>
+
+            <div class="a-card mb-4">
+                <div class="a-card-header"><h2><i class="bi bi-layout-text-window-reverse text-primary me-2"></i>Footer</h2></div>
+                <div class="a-card-body row g-3">
+                    <div class="col-12"><label asp-for="FooterAbout" class="form-label">Footer text</label><textarea asp-for="FooterAbout" class="form-control" rows="2" placeholder="@Ph(d.FooterAbout, "Short paragraph about your business")"></textarea></div>
+                    <div class="col-12"><label asp-for="FooterCopyright" class="form-label">Copyright line (after © @DateTime.UtcNow.Year)</label><input asp-for="FooterCopyright" class="form-control" placeholder="e.g. Smith Motors Ltd. All rights reserved." /></div>
+                    <div class="col-12 small text-muted-2">The About us page has <a asp-controller="AdminAbout" asp-action="Index">its own editor</a>.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sticky-save">
+        <span class="small text-muted-2">Your logo is under <a asp-controller="AdminBranding" asp-action="Index">Logo &amp; branding</a>.</span>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Save settings</button>
+    </div>
+</form>

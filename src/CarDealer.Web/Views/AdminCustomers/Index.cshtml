@@ -1,0 +1,90 @@
+@model PagedList<CarDealer.Web.Controllers.CustomerRow>
+@inject CurrentUser Me
+@{
+    ViewData["Title"] = "Customers";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var isAdmin = Me.IsAdmin;
+    var active = ViewData["Active"] as bool?;
+    var search = ViewData["Search"] as string;
+    var currentSort = ListSort.Normalize(Context.Request.Query["sort"]);
+    var sortModel = new ListToolbarModel(search, Model.TotalCount, "customers", "", ListSort.PeopleOptions, Model.PageSize);
+}
+<div class="a-card">
+    <div class="a-card-header">
+        <form method="get" class="filters-bar flex-grow-1" role="search">
+            <div class="input-group" style="max-width:320px">
+                <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                <input type="search" name="search" value="@search" class="form-control" placeholder="Name, email, phone or postcode" aria-label="Search customers" />
+            </div>
+            <select name="active" class="form-select" style="width:auto" data-autosubmit aria-label="Account status">
+                <option value="">All accounts</option>
+                <option value="true" selected="@(active == true)">Active</option>
+                <option value="false" selected="@(active == false)">Deactivated</option>
+            </select>
+            <button class="btn btn-dark" data-no-loading="1"><i class="bi bi-funnel me-1"></i>Filter</button>
+            @if (!string.IsNullOrWhiteSpace(search) || active is not null || currentSort.Length > 0)
+            {
+                <a asp-action="Index" class="btn btn-light">Reset</a>
+            }
+            <div class="ms-lg-auto"><partial name="_SortControls" model="sortModel" /></div>
+        </form>
+        <span class="small text-muted-2 text-nowrap">@Model.TotalCount @(Model.TotalCount == 1 ? "customer" : "customers")</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table a-table">
+            <thead><tr><th>Customer</th><th>Phone</th><th class="text-center">Enquiries</th><th class="text-center">Saved cars</th><th>Created</th><th>Last sign-in</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var c in Model.Items)
+                {
+                    <tr>
+                        <td><div class="d-flex align-items-center gap-2"><span class="avatar" style="width:36px;height:36px">@((c.FullName.Length > 0 ? c.FullName : c.Email)[..1].ToUpperInvariant())</span><div class="min-w-0"><a asp-action="Details" asp-route-id="@c.Id" class="fw-semibold text-ink">@c.FullName</a><div class="small text-muted-2 text-break">@c.Email</div></div></div></td>
+                        <td class="small">@(c.Phone ?? "—")</td>
+                        <td class="text-center">@c.EnquiryCount</td>
+                        <td class="text-center">@c.SavedCount</td>
+                        <td class="small text-muted-2 text-nowrap">@c.CreatedAt.UkDate()</td>
+                        <td class="small text-muted-2 text-nowrap">@(c.LastLoginAt?.TimeAgo() ?? "Never")</td>
+                        <td>
+                            @if (c.IsActive)
+                            {
+                                <span class="badge text-bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-secondary">Deactivated</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <a asp-action="Details" asp-route-id="@c.Id" class="btn btn-ghost" title="View" aria-label="View @c.FullName"><i class="bi bi-eye"></i></a>
+                                @if (isAdmin)
+                                {
+                                    <form method="post" asp-action="SetActive" asp-route-id="@c.Id" class="m-0"
+                                          data-confirm="@(c.IsActive ? "They will be signed out and won't be able to sign in until you activate the account again." : "They will be able to sign in again.")"
+                                          data-confirm-title="@(c.IsActive ? "Deactivate" : "Activate") @c.FullName?" data-confirm-ok="@(c.IsActive ? "Deactivate" : "Activate")" data-confirm-style="@(c.IsActive ? "danger" : "success")">
+                                        <input type="hidden" name="active" value="@(c.IsActive ? "false" : "true")" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn btn-ghost" title="@(c.IsActive ? "Deactivate" : "Activate")" aria-label="@(c.IsActive ? "Deactivate" : "Activate") @c.FullName" data-no-loading="1"><i class="bi @(c.IsActive ? "bi-person-slash text-danger" : "bi-person-check text-success")"></i></button>
+                                    </form>
+                                    <form method="post" asp-action="Delete" asp-route-id="@c.Id" class="m-0"
+                                          data-confirm="Their saved cars are removed; their enquiries stay in Enquiries. This cannot be undone." data-confirm-title="Delete @c.FullName's account?" data-confirm-ok="Delete account" data-confirm-style="danger">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn btn-ghost text-danger" title="Delete" aria-label="Delete @c.FullName" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.TotalCount == 0)
+                {
+                    <tr class="empty-row"><td colspan="8" class="text-center text-muted-2 py-4"><i class="bi bi-people fs-2 d-block mb-2"></i>No customers found. People can create an account from the website's Sign in page.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_AdminPager" model="new PagerModel(Model.Page, Model.TotalPages, Model.FirstItemIndex, Model.LastItemIndex, Model.TotalCount)" />
+</div>
+@if (!isAdmin)
+{
+    <p class="small text-muted-2 mt-3"><i class="bi bi-info-circle me-1"></i>Only administrators can deactivate or delete customer accounts.</p>
+}

@@ -35,6 +35,7 @@ public class DemoReset(IServiceScopeFactory scopes, IOptions<DemoOptions> option
                 await ResetAsync(
                     scope.ServiceProvider.GetRequiredService<AppDbContext>(),
                     scope.ServiceProvider.GetRequiredService<PhotoStorage>(),
+                    scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>(),
                     o, logger, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -45,33 +46,40 @@ public class DemoReset(IServiceScopeFactory scopes, IOptions<DemoOptions> option
     }
 
     /// <summary>Deletes all cars, photos and enquiries, then adds the sample stock again.</summary>
-    public static async Task ResetAsync(AppDbContext db, PhotoStorage photos, DemoOptions o, ILogger logger, CancellationToken ct = default)
+    public static async Task ResetAsync(AppDbContext db, PhotoStorage photos, UserManager<ApplicationUser> users, DemoOptions o, ILogger logger, CancellationToken ct = default)
     {
         await db.Enquiries.ExecuteDeleteAsync(ct);
         await db.CarPhotos.ExecuteDeleteAsync(ct);
         await db.Cars.ExecuteDeleteAsync(ct);
+        // Visitors' test customer accounts go too.
+        foreach (var customer in await db.CustomerUsers().ToListAsync(ct))
+            await users.DeleteAsync(customer);
 
         var carsFolder = Path.GetDirectoryName(photos.CarFolder(0))!;
         if (Directory.Exists(carsFolder))
             Directory.Delete(carsFolder, recursive: true);
 
         SeedData.AddSampleCars(db, photos);
-        EnsureDemoAdmin(db, o);
+        await EnsureDemoAdminAsync(users, o);
         logger.LogInformation("Demo data reset to the sample stock");
     }
 
-    /// <summary>Creates the shared demo login, or resets its password if a visitor changed it.</summary>
-    public static void EnsureDemoAdmin(AppDbContext db, DemoOptions o)
+    /// <summary>Creates the shared demo login, or resets its password (and role) if a visitor changed it.</summary>
+    public static async Task EnsureDemoAdminAsync(UserManager<ApplicationUser> users, DemoOptions o)
     {
         var email = o.AdminEmail.Trim().ToLowerInvariant();
-        var user = db.AdminUsers.FirstOrDefault(u => u.Email == email);
+        var user = await users.FindByEmailAsync(email);
         if (user is null)
         {
-            user = new AdminUser { Email = email };
-            db.AdminUsers.Add(user);
+            user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = "Demo admin" };
+            await users.CreateAsync(user);
         }
-        user.PasswordHash = new PasswordHasher<AdminUser>().HashPassword(user, o.AdminPassword);
-        db.SaveChanges();
+        user.IsActive = true;
+        user.LockoutEnd = null;
+        user.PasswordHash = users.PasswordHasher.HashPassword(user, o.AdminPassword);
+        await users.UpdateAsync(user);
+        if (!await users.IsInRoleAsync(user, AppRoles.Admin))
+            await users.AddToRoleAsync(user, AppRoles.Admin);
     }
 
     private static TimeZoneInfo FindUkTime()

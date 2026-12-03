@@ -75,4 +75,133 @@
     // Hide success messages after a few seconds.
     document.querySelectorAll('.alert-dismissible.alert-success[data-autohide]').forEach(a =>
         setTimeout(() => bootstrap.Alert.getOrCreateInstance(a).close(), 5000));
+
+    // Small pop-up message in the corner.
+    function toast(message, type = 'success', ms = 3000) {
+        let stack = document.querySelector('.toast-stack');
+        if (!stack) { stack = document.createElement('div'); stack.className = 'toast-stack'; document.body.appendChild(stack); }
+        const el = document.createElement('div');
+        el.className = 'sm-toast ' + type;
+        el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        const icon = type === 'error' ? 'bi-exclamation-octagon-fill text-danger' : type === 'info' ? 'bi-info-circle-fill text-primary' : 'bi-check-circle-fill text-success';
+        el.innerHTML = `<i class="bi ${icon}"></i><div></div>`;
+        el.querySelector('div').textContent = message;
+        stack.appendChild(el);
+        setTimeout(() => el.remove(), ms);
+    }
+    window.CarDealer = Object.assign(window.CarDealer || {}, { toast });
+    // Messages shown after a redirect fade away by themselves.
+    document.querySelectorAll('[data-flash]').forEach(el => setTimeout(() => el.remove(), 4500));
+
+    // Share button: the phone's share sheet, or copy the link.
+    document.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-share-url]');
+        if (!btn) return;
+        const url = btn.dataset.shareUrl, title = btn.dataset.shareTitle || document.title;
+        if (navigator.share) { try { await navigator.share({ title, url }); } catch { } return; }
+        try { await navigator.clipboard.writeText(url); toast('Link copied.', 'info', 2000); }
+        catch { toast('Copy this link: ' + url, 'info', 12000); }
+    });
+
+    // Heart buttons: save a car to the customer's account (sign in first if needed).
+    document.addEventListener('click', async e => {
+        const btn = e.target.closest('.fav-btn[data-car-id]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        btn.disabled = true;
+        try {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const res = await fetch(`/saved/${btn.dataset.carId}/toggle`, { method: 'POST', headers: { 'RequestVerificationToken': token } });
+            if (res.status === 401) {
+                const data = await res.json().catch(() => ({}));
+                toast('Sign in or create a free account to save cars.', 'info');
+                setTimeout(() => { window.location.href = data.login || '/Identity/Account/Login'; }, 900);
+                return;
+            }
+            if (res.status === 403) {
+                const data = await res.json().catch(() => ({}));
+                toast(data.message || 'This login can\'t save cars.', 'info', 4000);
+                return;
+            }
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            document.querySelectorAll(`.fav-btn[data-car-id="${btn.dataset.carId}"]`).forEach(b => {
+                b.classList.toggle('active', data.saved);
+                b.setAttribute('aria-pressed', data.saved);
+                const label = b.querySelector('.fav-label');
+                if (label) label.textContent = data.saved ? 'Saved' : 'Save';
+            });
+            document.querySelectorAll('[data-saved-count]').forEach(c => { c.textContent = data.count; c.hidden = !data.count; });
+            toast(data.saved ? 'Saved to your account.' : 'Removed from your saved cars.', 'success', 2200);
+        } catch {
+            toast('Could not update your saved cars. Please try again.', 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // Cars page: filters apply as soon as they change, without reloading the whole page.
+    // The server still renders everything, so it works the same without JavaScript.
+    let filterRequest = 0;
+    async function loadCars(url, push = true) {
+        const results = document.getElementById('results');
+        const current = ++filterRequest;
+        results.style.opacity = '.5';
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error();
+            const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+            if (current !== filterRequest) return; // a newer change is on its way
+            const focused = document.activeElement?.closest('#filterForm') ? document.activeElement.name : null;
+            document.getElementById('filterForm').replaceWith(page.getElementById('filterForm'));
+            results.replaceChildren(...page.getElementById('results').childNodes);
+            results.querySelectorAll('img.img-lazy').forEach(i => i.classList.add('loaded'));
+            if (focused) document.getElementById('filterForm').elements[focused]?.focus();
+            if (push) history.pushState({ cars: true }, '', url);
+        } catch { window.location.href = url; }
+        finally { results.style.opacity = ''; }
+    }
+    if (document.querySelector('[data-live-filters]')) {
+        const addressOf = form => {
+            const data = new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== ''));
+            return form.action.split('?')[0] + (data.size ? '?' + data : '');
+        };
+        document.addEventListener('change', e => {
+            const form = e.target.closest('[data-live-filters]');
+            if (form) {
+                (e.target.dataset.clears || '').split(',').filter(Boolean).forEach(n => { if (form.elements[n]) form.elements[n].value = ''; });
+                loadCars(addressOf(form));
+            }
+            if (e.target.matches('[data-live-sort]')) loadCars(addressOf(e.target.form));
+        });
+        document.addEventListener('submit', e => {
+            if (!e.target.matches('[data-live-filters]')) return;
+            e.preventDefault();
+            loadCars(addressOf(e.target));
+            const panel = document.getElementById('filters');
+            if (panel?.classList.contains('show')) bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
+        });
+        document.addEventListener('click', e => {
+            const link = e.target.closest('[data-live-link]');
+            if (!link || e.ctrlKey || e.metaKey) return;
+            e.preventDefault();
+            loadCars(link.href);
+            if (link.classList.contains('page-link')) window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        window.addEventListener('popstate', () => loadCars(location.href, false));
+    }
+
+    // Home page search: the models in stock for the chosen brand.
+    document.querySelector('[data-home-brand]')?.addEventListener('change', async e => {
+        const model = document.querySelector('[data-home-model]');
+        model.replaceChildren(new Option('Any model', ''));
+        model.disabled = true;
+        if (!e.target.value) return;
+        try {
+            const list = await (await fetch('/cars/models?make=' + encodeURIComponent(e.target.value))).json();
+            model.append(...list.map(m => new Option(m, m)));
+            model.disabled = false;
+        } catch { }
+    });
 })();

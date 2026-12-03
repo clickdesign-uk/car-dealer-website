@@ -1,25 +1,35 @@
 @model HomeViewModel
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
+@inject Branding Branding
 @inject Microsoft.Extensions.Options.IOptions<MarketplaceOptions> MarketSettings
 @{
+    var banner = Branding.ImageUrl(SiteImage.Banner);
     var dealer = DealerSettings.Value;
     var market = MarketSettings.Value;
     var isMarket = market.Enabled;
-    ViewData["Title"] = "Quality used cars";
-    ViewData["Description"] = dealer.Tagline ?? $"Quality used cars for sale at {dealer.Name}. Browse our stock, see full MOT history and get in touch.";
+    // The admin's "Home page title" replaces the whole title; otherwise "Quality used cars | Name".
+    ViewData["Title"] = dealer.MetaTitle is null ? "Quality used cars" : null;
+    ViewData["Description"] = dealer.MetaDescription ?? dealer.Tagline ?? $"Quality used cars for sale at {dealer.Name}. Browse our stock, see full MOT history and get in touch.";
     var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
     int[] prices = [5000, 7500, 10000, 15000, 20000, 25000, 30000];
 }
 
-<section class="hero">
+<section class="hero @(banner is null ? "" : "has-image")" style="@(banner is null ? null : $"background-image:url('{banner}')")">
     <div class="container">
         <div class="row">
             <div class="col-lg-7">
                 @if (isMarket)
                 {
                     <span class="hero-badge mb-4"><i class="bi bi-geo-alt-fill text-success"></i>Local dealers &middot; Private sellers &middot; Full MOT history</span>
-                    <h1 class="mb-3">Used cars for sale in <span class="accent">@market.Area</span></h1>
-                    <p class="lead mb-4">@(dealer.Tagline ?? $"Every car from {market.Area}'s local dealers and private sellers, in one place. Check the MOT history, then contact the seller directly.")</p>
+                    @if (dealer.BannerTitle is not null)
+                    {
+                        <h1 class="mb-3">@dealer.BannerTitle</h1>
+                    }
+                    else
+                    {
+                        <h1 class="mb-3">Used cars for sale in <span class="accent">@market.Area</span></h1>
+                    }
+                    <p class="lead mb-4">@(dealer.BannerSubtitle ?? dealer.Tagline ?? $"Every car from {market.Area}'s local dealers and private sellers, in one place. Check the MOT history, then contact the seller directly.")</p>
                     <div class="d-flex flex-wrap gap-2 mb-5">
                         <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
                         @if (market.PrivateSellers)
@@ -31,8 +41,15 @@
                 else
                 {
                     <span class="hero-badge mb-4"><i class="bi bi-shield-check text-success"></i>Full MOT history &middot; Clear, honest prices</span>
-                    <h1 class="mb-3">Find your next car at <span class="accent">@dealer.Name</span></h1>
-                    <p class="lead mb-4">@(dealer.Tagline ?? "Hand-picked used cars, checked and fairly priced. See every car's MOT history before you visit.")</p>
+                    @if (dealer.BannerTitle is not null)
+                    {
+                        <h1 class="mb-3">@dealer.BannerTitle</h1>
+                    }
+                    else
+                    {
+                        <h1 class="mb-3">Find your next car at <span class="accent">@dealer.Name</span></h1>
+                    }
+                    <p class="lead mb-4">@(dealer.BannerSubtitle ?? dealer.Tagline ?? "Hand-picked used cars, checked and fairly priced. See every car's MOT history before you visit.")</p>
                     <div class="d-flex flex-wrap gap-2 mb-5">
                         <a asp-controller="Cars" asp-action="Index" class="btn btn-primary btn-lg"><i class="bi bi-search me-2"></i>Browse cars</a>
                         <a href="#contact" class="btn btn-outline-light btn-lg">Talk to us</a>
@@ -46,26 +63,29 @@
                     {
                         <div class="stat"><strong>@(Model.Dealers.Count >= 8 ? "8+" : Model.Dealers.Count.ToString())</strong><span>Local @(Model.Dealers.Count == 1 ? "dealer" : "dealers")</span></div>
                     }
-                    <div class="stat"><strong>@Model.Makes.Count</strong><span>@(Model.Makes.Count == 1 ? "Make" : "Makes") available</span></div>
-                    @if (Model.LowestPrice is decimal from)
+                    <div class="stat"><strong>@Model.Makes.Count</strong><span>@(Model.Makes.Count == 1 ? "Brand" : "Brands") available</span></div>
+                    @if (Model.Rating is double rating)
                     {
-                        <div class="stat"><strong>@from.ToString("C0", uk)</strong><span>Prices from</span></div>
+                        <div class="stat"><strong>@rating.ToString("0.0", uk)<i class="bi bi-star-fill ms-1" style="font-size:.7em;color:#f2b134"></i></strong><span>Customer rating</span></div>
                     }
                 </div>
                 }
             </div>
         </div>
     </div>
-    <img src="~/images/hero-car.svg" alt="" class="hero-car" aria-hidden="true" />
+    @if (banner is null)
+    {
+        <img src="~/images/hero-car.svg" asp-append-version="true" alt="" class="hero-car" aria-hidden="true" />
+    }
 </section>
 
 <div class="container">
     <div class="search-panel">
         <form asp-controller="Cars" asp-action="Index" method="get" class="row g-3 align-items-end" role="search" aria-label="Car search">
             <div class="col-md-6 col-lg-3">
-                <label class="form-label" for="hs-make">Make</label>
-                <select class="form-select" id="hs-make" name="Make">
-                    <option value="">Any make</option>
+                <label class="form-label" for="hs-make">Brand</label>
+                <select class="form-select" id="hs-make" name="Make" data-home-brand>
+                    <option value="">Any brand</option>
                     @foreach (var m in Model.Makes.OrderBy(m => m.Make))
                     {
                         <option value="@m.Make">@m.Make (@m.Count)</option>
@@ -73,8 +93,8 @@
                 </select>
             </div>
             <div class="col-md-6 col-lg-3">
-                <label class="form-label" for="hs-keyword">Model or keyword</label>
-                <input class="form-control" id="hs-keyword" name="Keyword" placeholder="e.g. Golf, Qashqai" />
+                <label class="form-label" for="hs-model">Model</label>
+                <select class="form-select" id="hs-model" name="Model" data-home-model disabled><option value="">Any model</option></select>
             </div>
             <div class="col-md-6 col-lg-2">
                 <label class="form-label" for="hs-price">Max price</label>
@@ -214,10 +234,10 @@
     <section class="section">
         <div class="container">
             <div class="section-head">
-                <div><div class="section-eyebrow">Shop by make</div><h2>Browse by make</h2></div>
+                <div><div class="section-eyebrow">Top manufacturers</div><h2>Browse by brand</h2></div>
             </div>
             <div class="row g-3">
-                @foreach (var m in Model.Makes.Take(12))
+                @foreach (var m in Model.TopBrands.Take(12))
                 {
                     <div class="col-4 col-md-3 col-lg-2">
                         <a class="tile" asp-controller="Cars" asp-action="Index" asp-route-Make="@m.Make">
@@ -247,6 +267,33 @@
         </div>
     </div>
 </section>
+
+@if (Model.Testimonials.Count > 0)
+{
+    <section class="section">
+        <div class="container">
+            <div class="text-center mb-5">
+                <div class="section-eyebrow">Reviews</div>
+                <h2>What our customers say</h2>
+            </div>
+            <div class="row g-4">
+                @foreach (var t in Model.Testimonials)
+                {
+                    <div class="col-md-6 col-lg-4">
+                        <figure class="review-quote mb-0">
+                            <div class="stars" aria-label="@t.Rating out of 5 stars">@CarDealer.Web.Services.DisplayHelpers.Stars(t.Rating)</div>
+                            <blockquote>&ldquo;@t.Content&rdquo;</blockquote>
+                            <figcaption class="d-flex align-items-center gap-2">
+                                <span class="avatar" style="width:36px;height:36px">@t.CustomerName[..1].ToUpperInvariant()</span>
+                                <div class="lh-sm"><div class="fw-semibold text-ink">@t.CustomerName</div><div class="small text-muted-2">@t.CustomerTitle</div></div>
+                            </figcaption>
+                        </figure>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
 
 <section class="section" id="contact">
     <div class="container">

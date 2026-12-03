@@ -9,7 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.*" />
+    <ProjectReference Include="..\CarDealer.Core\CarDealer.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ASP.NET Core Identity: sign in, register, roles. The account pages are scaffolded into Areas/Identity. -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="10.0.*" />
     <PackageReference Include="MailKit" Version="4.*" />
     <PackageReference Include="SkiaSharp" Version="3.119.2" />
     <!-- Image library for Linux servers and Docker (macOS/Windows files come with SkiaSharp). -->

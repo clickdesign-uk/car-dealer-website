@@ -93,13 +93,13 @@ public class VehicleLookupService(DvlaClient dvla, MotHistoryClient mot, ILogger
         if (string.IsNullOrWhiteSpace(value))
             return null;
         var v = value.Trim().ToUpperInvariant();
-        if (v.Contains("PLUG")) return Models.FuelType.PluginHybrid;
+        if (v.Contains("PLUG")) return FuelType.PluginHybrid;
         if (v.Contains("HYBRID") || (v.Contains("ELECTRIC") && (v.Contains("PETROL") || v.Contains("DIESEL"))))
-            return Models.FuelType.Hybrid;
-        if (v.Contains("ELECTRIC")) return Models.FuelType.Electric;
-        if (v.Contains("PETROL")) return Models.FuelType.Petrol;
-        if (v.Contains("DIESEL") || v == "HEAVY OIL") return Models.FuelType.Diesel;
-        return Models.FuelType.Other;
+            return FuelType.Hybrid;
+        if (v.Contains("ELECTRIC")) return FuelType.Electric;
+        if (v.Contains("PETROL")) return FuelType.Petrol;
+        if (v.Contains("DIESEL") || v == "HEAVY OIL") return FuelType.Diesel;
+        return FuelType.Other;
     }
 
     /// <summary>
@@ -111,14 +111,14 @@ public class VehicleLookupService(DvlaClient dvla, MotHistoryClient mot, ILogger
         var euro = ParseEuro(euroStatus);
         switch (fuel)
         {
-            case Models.FuelType.Electric:
+            case FuelType.Electric:
                 return true;
-            case Models.FuelType.Petrol:
-            case Models.FuelType.Hybrid:
-            case Models.FuelType.PluginHybrid:
+            case FuelType.Petrol:
+            case FuelType.Hybrid:
+            case FuelType.PluginHybrid:
                 if (euro is int pe) return pe >= 4;
                 return year is int py ? (py >= 2006 ? true : null) : null;
-            case Models.FuelType.Diesel:
+            case FuelType.Diesel:
                 if (euro is int de) return de >= 6;
                 return year is int dy ? (dy >= 2016 ? true : dy < 2015 ? false : null) : null;
             default:

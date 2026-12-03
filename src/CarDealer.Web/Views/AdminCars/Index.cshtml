@@ -1,12 +1,16 @@
-@model List<Car>
+@model PagedList<Car>
 @{
     ViewData["Title"] = ViewData["NeedsReview"] is true ? "My adverts" : "Cars";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var toolbar = new ListToolbarModel(ViewData["Search"] as string, Model.TotalCount, Model.TotalCount == 1 ? "car" : "cars",
+        "Search make, model or reg", ListSort.CarOptions, Model.PageSize);
     var current = ViewData["Status"] as CarStatus?;
     var isOwner = ViewData["IsOwner"] is true;
     var isMarket = ViewData["IsMarketplace"] is true;
     var needsReview = ViewData["NeedsReview"] is true;
     var sellers = ViewData["Sellers"] as List<Seller>;
     var sellerFilter = ViewData["SellerFilter"] as int?;
+    var active = ViewData["Active"] as bool?;
     var showSeller = isOwner && isMarket;
     var tabs = Enum.GetValues<CarStatus>()
         .Where(st => isMarket || st is not (CarStatus.Pending or CarStatus.Rejected))
@@ -42,25 +46,32 @@
 }
 
 <div class="status-tabs mb-3">
-    <a class="@(current is null ? "active" : "")" asp-action="Index" asp-route-seller="@sellerFilter">All</a>
+    <a class="@(current is null && active is null ? "active" : "")" href="@Context.Request.WithQuery(("status", null), ("active", null), ("page", null))">All</a>
     @foreach (var s in tabs)
     {
-        <a class="@(current == s ? "active" : "")" asp-action="Index" asp-route-status="@s" asp-route-seller="@sellerFilter">@s.DisplayName()</a>
+        <a class="@(current == s ? "active" : "")" href="@Context.Request.WithQuery(("status", s.ToString()), ("active", null), ("page", null))">@s.DisplayName()</a>
     }
+    <a class="@(active == false ? "active" : "")" href="@Context.Request.WithQuery(("active", "false"), ("status", null), ("page", null))">Deactivated</a>
 </div>
 
 <div class="a-card">
     <div class="a-card-header">
-        <h2>@Model.Count @(Model.Count == 1 ? "car" : "cars")</h2>
-        <span class="small text-muted-2">Newest changes first</span>
+        <partial name="_ListToolbar" model="toolbar" />
     </div>
 
-    @if (Model.Count == 0)
+    @if (Model.TotalCount == 0)
     {
         <div class="a-card-body text-center py-5">
             <i class="bi bi-car-front fs-1 text-muted-2"></i>
-            <p class="mt-2 mb-3">No cars here yet.</p>
-            <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add your first car</a>
+            @if (!string.IsNullOrWhiteSpace(toolbar.Search))
+            {
+                <p class="mt-2 mb-0">No cars match "@toolbar.Search".</p>
+            }
+            else
+            {
+                <p class="mt-2 mb-3">No cars here yet.</p>
+                <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Add your first car</a>
+            }
         </div>
     }
     else
@@ -77,12 +88,13 @@
                         {
                             <th>Listed by</th>
                         }
+                        <th>Created</th>
                         <th>Status</th>
                         <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var car in Model)
+                    @foreach (var car in Model.Items)
                     {
                         var photo = car.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
                         var badge = car.Status switch
@@ -147,8 +159,19 @@
                                     }
                                 </td>
                             }
+                            <td data-label="Created" class="small text-nowrap">
+                                <div>@car.CreatedAt.UkDate()</div>
+                                @if (car.CreatedBy is not null)
+                                {
+                                    <div class="text-muted-2">by @car.CreatedBy</div>
+                                }
+                            </td>
                             <td data-label="Status">
                                 <span class="badge @badge">@car.Status.DisplayName()</span>
+                                @if (!car.IsActive)
+                                {
+                                    <span class="badge text-bg-dark"><i class="bi bi-eye-slash me-1"></i>Deactivated</span>
+                                }
                                 @if (car.Status == CarStatus.Sold && car.SoldPrice is decimal sold)
                                 {
                                     <div class="small text-muted-2">@sold.ToString("C0", uk)</div>
@@ -165,11 +188,12 @@
                                                 <li>
                                                     <form method="post" asp-action="SetStatus" asp-route-id="@car.Id" class="m-0 @(s == CarStatus.Sold ? "px-3 py-2" : "")">
                                                         <input type="hidden" name="status" value="@s" />
+                                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
                                                         @if (s == CarStatus.Sold && isMarket)
                                                         {
                                                             <label class="small fw-semibold mb-1" for="sold-@car.Id">Sold for (£)</label>
                                                             <div class="input-group input-group-sm">
-                                                                <input id="sold-@car.Id" name="soldPrice" type="number" min="1" step="1" class="form-control" value="@car.Price.ToString("0")" />
+                                                                <input id="sold-@car.Id" name="soldPrice" type="number" min="1" step="0.01" class="form-control" value="@car.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" />
                                                                 <button type="submit" class="btn btn-dark" data-no-loading="1">Mark sold</button>
                                                             </div>
                                                         }
@@ -182,10 +206,15 @@
                                             }
                                         </ul>
                                     </div>
-                                    @if (car.Status is CarStatus.Available or CarStatus.Reserved or CarStatus.Sold)
+                                    @if (car.IsActive && car.Status is (CarStatus.Available or CarStatus.Reserved or CarStatus.Sold))
                                     {
                                         <a class="btn btn-ghost" asp-controller="Cars" asp-action="Details" asp-route-id="@car.Id" asp-route-slug="@car.Slug" target="_blank" rel="noopener" aria-label="View on website" title="View on website"><i class="bi bi-eye"></i></a>
                                     }
+                                    <form method="post" asp-action="SetActive" asp-route-id="@car.Id" class="m-0">
+                                        <input type="hidden" name="active" value="@(car.IsActive ? "false" : "true")" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn btn-ghost" data-no-loading="1" title="@(car.IsActive ? "Deactivate listing" : "Activate listing")" aria-label="@(car.IsActive ? "Deactivate listing" : "Activate listing")"><i class="bi @(car.IsActive ? "bi-toggle-on text-success" : "bi-toggle-off")"></i></button>
+                                    </form>
                                     <a class="btn btn-ghost" asp-action="Edit" asp-route-id="@car.Id" aria-label="Edit" title="Edit"><i class="bi bi-pencil"></i></a>
                                 </div>
                             </td>
@@ -194,6 +223,7 @@
                 </tbody>
             </table>
         </div>
+        <partial name="_AdminPager" model="new PagerModel(Model.Page, Model.TotalPages, Model.FirstItemIndex, Model.LastItemIndex, Model.TotalCount)" />
     }
 </div>
 

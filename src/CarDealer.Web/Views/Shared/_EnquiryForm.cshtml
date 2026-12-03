@@ -1,4 +1,16 @@
 @model EnquiryForm
+@inject CarDealer.Web.Services.CurrentCustomer Customer
+@inject CarDealer.Core.Data.AppDbContext Db
+@{
+    // Signed-in customers: fill in their details for them.
+    if (string.IsNullOrEmpty(Model.Name) && string.IsNullOrEmpty(Model.Email) && await Customer.IdAsync() is int customerId
+        && await Db.Users.FindAsync(customerId) is { } me)
+    {
+        Model.Name = me.FullName;
+        Model.Email = me.Email ?? "";
+        Model.Phone ??= me.PhoneNumber;
+    }
+}
 
 <form method="post" asp-controller="Contact" asp-action="Index" novalidate>
     <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>

@@ -1,19 +1,28 @@
-using CarDealer.Web.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace CarDealer.Web.Data;
 
 /// <summary>
-/// Creates the first admin login from configuration (Admin:Email and Admin:Password)
-/// when the database has no admin users yet. Does nothing once an admin exists.
+/// Makes sure the Identity roles exist, and creates the first administrator from configuration
+/// (Admin:Email and Admin:Password) when there's no administrator yet.
 /// </summary>
 public static class AdminSeeder
 {
-    public const int MinPasswordLength = 12;
+    public const int MinPasswordLength = AppRoles.MinStaffPasswordLength;
 
-    public static void EnsureFirstAdmin(AppDbContext db, IConfiguration config, ILogger logger)
+    public static async Task EnsureRolesAsync(RoleManager<IdentityRole<int>> roles)
     {
-        if (db.AdminUsers.Any())
+        foreach (var role in AppRoles.All)
+        {
+            if (!await roles.RoleExistsAsync(role))
+                await roles.CreateAsync(new IdentityRole<int>(role));
+        }
+    }
+
+    public static async Task EnsureFirstAdminAsync(AppDbContext db, UserManager<ApplicationUser> users, IConfiguration config, ILogger logger)
+    {
+        if (await db.AdminUsers().AnyAsync(u => u.SellerId == null))
             return;
 
         var email = config["Admin:Email"]?.Trim().ToLowerInvariant();
@@ -30,11 +39,18 @@ public static class AdminSeeder
             return;
         }
 
-        var user = new AdminUser { Email = email };
-        user.PasswordHash = new PasswordHasher<AdminUser>().HashPassword(user, password);
-        db.AdminUsers.Add(user);
-        db.SaveChanges();
-
+        var user = await users.FindByEmailAsync(email);
+        if (user is null)
+        {
+            user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FullName = config["Admin:Name"] ?? "" };
+            var created = await users.CreateAsync(user, password);
+            if (!created.Succeeded)
+            {
+                logger.LogError("Could not create the first admin user: {Errors}", string.Join(" ", created.Errors.Select(e => e.Description)));
+                return;
+            }
+        }
+        await users.AddToRoleAsync(user, AppRoles.Admin);
         logger.LogInformation("Created the first admin user {Email}. You can now remove Admin:Password from the settings.", email);
     }
 }

@@ -1,0 +1,14 @@
+@page
+@model LockoutModel
+@{
+    ViewData["Title"] = "Account locked";
+    ViewData["NoIndex"] = true;
+}
+<section class="page-header"><div class="container"><h1 class="mb-0">Too many attempts</h1></div></section>
+<div class="container py-5" style="max-width:640px">
+    <div class="content-card text-center">
+        <div class="thanks-icon mb-3" style="background:#fff4de;color:#c98800"><i class="bi bi-hourglass-split"></i></div>
+        <p>This account is locked for 15 minutes after several wrong passwords. Please try again later.</p>
+        <a href="/" class="btn btn-light">Back to the home page</a>
+    </div>
+</div>

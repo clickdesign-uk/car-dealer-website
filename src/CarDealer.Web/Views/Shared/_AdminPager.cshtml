@@ -1,0 +1,39 @@
+@model CarDealer.Web.Services.PagerModel
+@if (Model.TotalPages > 1)
+{
+    var start = Math.Max(1, Model.Page - 2);
+    var end = Math.Min(Model.TotalPages, Model.Page + 2);
+    string Link(int p) => Context.Request.WithQuery(("page", p == 1 ? null : p.ToString()));
+    <div class="a-card-body border-top d-flex flex-column flex-md-row align-items-center justify-content-between gap-2">
+        @if (Model.Total > 0)
+        {
+            <span class="small text-muted-2">Showing @Model.FirstItem–@Model.LastItem of @Model.Total</span>
+        }
+        <nav aria-label="Pagination">
+            <ul class="pagination pagination-sm mb-0 flex-wrap">
+                <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                    <a class="page-link" href="@Link(Model.Page - 1)" aria-label="Previous" rel="prev"><i class="bi bi-chevron-left"></i></a>
+                </li>
+                @if (start > 1)
+                {
+                    <li class="page-item"><a class="page-link" href="@Link(1)">1</a></li>
+                    if (start > 2) { <li class="page-item disabled"><span class="page-link">&hellip;</span></li> }
+                }
+                @for (var p = start; p <= end; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")" aria-current="@(p == Model.Page ? "page" : null)">
+                        <a class="page-link" href="@Link(p)">@p</a>
+                    </li>
+                }
+                @if (end < Model.TotalPages)
+                {
+                    if (end < Model.TotalPages - 1) { <li class="page-item disabled"><span class="page-link">&hellip;</span></li> }
+                    <li class="page-item"><a class="page-link" href="@Link(Model.TotalPages)">@Model.TotalPages</a></li>
+                }
+                <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                    <a class="page-link" href="@Link(Model.Page + 1)" aria-label="Next" rel="next"><i class="bi bi-chevron-right"></i></a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+}

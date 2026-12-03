@@ -59,6 +59,41 @@ public partial class Branding(IWebHostEnvironment env, IOptions<DealerOptions> d
         }
     }
 
+    // ---------------------------------------------------------------- banner and About photos
+
+    public const long MaxImageBytes = PhotoStorage.MaxFileBytes;
+
+    private string? FindImage(SiteImage image) =>
+        LogoExtensions.Select(ext => Path.Combine(SiteFolder, image.ToString().ToLowerInvariant() + ext)).FirstOrDefault(File.Exists);
+
+    public bool HasUploaded(SiteImage image) => FindImage(image) is not null;
+
+    /// <summary>The uploaded photo, or null to use the built-in look.</summary>
+    public string? ImageUrl(SiteImage image) =>
+        FindImage(image) is string file
+            ? "/uploads/site/" + Path.GetFileName(file) + "?v=" + File.GetLastWriteTimeUtc(file).Ticks.ToString(CultureInfo.InvariantCulture)
+            : null;
+
+    public async Task SaveImageAsync(SiteImage image, IFormFile file, CancellationToken ct = default)
+    {
+        if (file.Length == 0 || file.Length > MaxImageBytes)
+            throw new PhotoRejectedException("The photo must be an image under 10 MB.");
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        var extension = PhotoStorage.DetectImageExtension(bytes)
+            ?? throw new PhotoRejectedException("The photo must be a JPEG, PNG or WebP image.");
+        DeleteImage(image);
+        Directory.CreateDirectory(SiteFolder);
+        await File.WriteAllBytesAsync(Path.Combine(SiteFolder, image.ToString().ToLowerInvariant() + extension), bytes, ct);
+    }
+
+    public void DeleteImage(SiteImage image)
+    {
+        while (FindImage(image) is string file)
+            File.Delete(file);
+    }
+
     private string? FindLogoFile() =>
         LogoExtensions.Select(ext => Path.Combine(SiteFolder, "logo" + ext)).FirstOrDefault(File.Exists);
 
@@ -96,6 +131,9 @@ public partial class Branding(IWebHostEnvironment env, IOptions<DealerOptions> d
                $".form-control:focus,.form-select:focus{{border-color:rgba({r},{g},{b},.55);box-shadow:0 0 0 .2rem rgba({r},{g},{b},.12)}}";
     }
 
-    [GeneratedRegex("^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
-    private static partial Regex HexColour();
+    private static readonly Regex HexColourPattern = new("^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$", RegexOptions.Compiled);
+    private static Regex HexColour() => HexColourPattern;
 }
+
+/// <summary>Photos of the website itself (not of cars), uploaded in the admin.</summary>
+public enum SiteImage { Banner, About }

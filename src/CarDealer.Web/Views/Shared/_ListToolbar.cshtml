@@ -1,0 +1,21 @@
+@model CarDealer.Web.Services.ListToolbarModel
+@*
+    Search box, sort and page size for admin list pages. Keeps the page's other filters (status, seller...) and goes back to page 1.
+*@
+<form method="get" class="filters-bar flex-grow-1" role="search">
+    @foreach (var kv in Context.Request.Query.Where(q => q.Key is not ("search" or "page" or "sort" or "pageSize")))
+    {
+        <input type="hidden" name="@kv.Key" value="@kv.Value" />
+    }
+    <div class="input-group" style="max-width:360px">
+        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+        <input type="search" name="search" value="@Model.Search" class="form-control" placeholder="@Model.Placeholder" aria-label="Search" />
+    </div>
+    <button class="btn btn-dark" data-no-loading="1">Search</button>
+    @if (!string.IsNullOrWhiteSpace(Model.Search))
+    {
+        <a href="@Context.Request.WithQuery(("search", null), ("page", null))" class="btn btn-light">Clear</a>
+    }
+    <div class="ms-lg-auto"><partial name="_SortControls" model="Model" /></div>
+</form>
+<span class="small text-muted-2 text-nowrap">@Model.Total @Model.Noun</span>

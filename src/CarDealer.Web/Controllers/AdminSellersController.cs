@@ -2,6 +2,7 @@ using CarDealer.Web.Data;
 using CarDealer.Web.Models;
 using CarDealer.Web.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace CarDealer.Web.Controllers;
 
 /// <summary>Marketplace owner: dealers and private sellers - approve, suspend, commission, details.</summary>
-[Authorize, OwnerOnly]
+[Authorize(Roles = AppRoles.AdminOrStaff), OwnerOnly]
 [Route("admin/sellers")]
 public class AdminSellersController(
     AppDbContext db,
@@ -18,6 +19,7 @@ public class AdminSellersController(
     SiteUrl siteUrl,
     IOptions<MarketplaceOptions> marketplace,
     IOptions<DealerOptions> dealer,
+    UserManager<ApplicationUser> users,
     ILogger<AdminSellersController> logger) : Controller
 {
     public record SellerRow(Seller Seller, int LiveCars, int AllCars, string? LoginEmail);
@@ -34,9 +36,9 @@ public class AdminSellersController(
             .OrderBy(s => s.Status == SellerStatus.Pending ? 0 : 1).ThenBy(s => s.Name)
             .Select(s => new SellerRow(
                 s,
-                s.Cars.Count(c => c.Status == CarStatus.Available || c.Status == CarStatus.Reserved),
+                s.Cars.Count(c => c.IsActive && (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved)),
                 s.Cars.Count,
-                db.AdminUsers.Where(u => u.SellerId == s.Id).OrderBy(u => u.Id).Select(u => u.Email).FirstOrDefault()))
+                db.Users.Where(u => u.SellerId == s.Id).OrderBy(u => u.Id).Select(u => u.Email).FirstOrDefault()))
             .ToListAsync();
 
         ViewData["Type"] = type;
@@ -60,7 +62,7 @@ public class AdminSellersController(
         var commission = form.Type == SellerType.Dealer
             ? marketplace.Value.DealerCommissionPercent
             : marketplace.Value.PrivateCommissionPercent;
-        var created = await SellerAccounts.CreateAsync(db, form.Type, SellerStatus.Approved, form.Name, form.Email,
+        var created = await SellerAccounts.CreateAsync(db, users, form.Type, SellerStatus.Approved, form.Name, form.Email,
             form.Password, form.Phone, form.Postcode, form.Address, form.Website, commission);
         if (created is null)
         {
@@ -70,7 +72,7 @@ public class AdminSellersController(
 
         logger.LogInformation("Owner added seller {SellerId}", created.Value.Seller.Id);
         TempData["Message"] = $"{created.Value.Seller.Name} added. Send them the login email and temporary password, and ask them to change it.";
-        return RedirectToAction(nameof(Edit), new { id = created.Value.Seller.Id });
+        return RedirectToAction(nameof(Index));
     }
 
     // ---------------------------------------------------------------- edit
@@ -85,15 +87,20 @@ public class AdminSellersController(
     }
 
     [HttpPost("{id:int}")]
-    public async Task<IActionResult> Edit(int id, [Bind("Name,Email,Phone,ShowPhone,WhatsApp,Address,Postcode,OpeningHours,About,Website,CommissionPercent,Type")] Seller input, IFormFile? logo)
+    public async Task<IActionResult> Edit(int id, [Bind("Name,Email,Phone,ShowPhone,WhatsApp,Address,Postcode,About,Website,CommissionPercent,Type")] Seller input,
+        IFormFile? logo, string? whatsAppCode, [Bind(Prefix = "hours")] OpeningHoursForm hours)
     {
         var seller = await db.Sellers.FindAsync(id);
         if (seller is null) return NotFound();
         ModelState.Remove(nameof(Seller.Slug));
+        var whatsApp = ModelState.ReadWhatsApp(nameof(input.WhatsApp), whatsAppCode, input.WhatsApp);
+        var openingHours = ModelState.ReadOpeningHours(hours, maxLength: 300);
         if (!ModelState.IsValid)
         {
             input.Id = id;
             input.Status = seller.Status;
+            input.CreatedAt = seller.CreatedAt;
+            ViewData["Hours"] = hours;
             input.Slug = seller.Slug;
             input.LogoFileName = seller.LogoFileName;
             await AddDetailsAsync(input);
@@ -106,10 +113,10 @@ public class AdminSellersController(
         seller.Email = input.Email.Trim().ToLowerInvariant();
         seller.Phone = SellerAccounts.Blank(input.Phone);
         seller.ShowPhone = input.ShowPhone;
-        seller.WhatsApp = SellerAccounts.Blank(input.WhatsApp);
+        seller.WhatsApp = whatsApp;
         seller.Address = SellerAccounts.Blank(input.Address);
         seller.Postcode = SellerAccounts.Blank(input.Postcode)?.ToUpperInvariant();
-        seller.OpeningHours = SellerAccounts.Blank(input.OpeningHours);
+        seller.OpeningHours = openingHours;
         seller.About = SellerAccounts.Blank(input.About);
         seller.Website = SellerAccounts.Blank(input.Website);
         seller.CommissionPercent = input.CommissionPercent;
@@ -122,8 +129,8 @@ public class AdminSellersController(
         }
 
         await db.SaveChangesAsync();
-        TempData["Message"] = "Seller saved.";
-        return RedirectToAction(nameof(Edit), new { id });
+        TempData["Message"] = $"{seller.Name} saved.";
+        return RedirectToAction(nameof(Index));
     }
 
     // ---------------------------------------------------------------- approve / suspend
@@ -183,8 +190,8 @@ public class AdminSellersController(
 
     private async Task AddDetailsAsync(Seller seller)
     {
-        ViewData["Logins"] = await db.AdminUsers.AsNoTracking().Where(u => u.SellerId == seller.Id).OrderBy(u => u.Email).ToListAsync();
-        ViewData["LiveCars"] = await db.Cars.CountAsync(c => c.SellerId == seller.Id && (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved));
+        ViewData["Logins"] = await db.Users.AsNoTracking().Where(u => u.SellerId == seller.Id).OrderBy(u => u.Email).ToListAsync();
+        ViewData["LiveCars"] = await db.Cars.CountAsync(c => c.IsActive && c.SellerId == seller.Id && (c.Status == CarStatus.Available || c.Status == CarStatus.Reserved));
         ViewData["AllCars"] = await db.Cars.CountAsync(c => c.SellerId == seller.Id);
     }
 }

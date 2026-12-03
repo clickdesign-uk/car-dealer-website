@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The data side of the website: entities, the database (EF Core + ASP.NET Core Identity), migrations and list helpers.
+       No web code here, so it can be tested and reused on its own. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>70b148f9-80c8-4f70-8bba-6fc40058a2e6</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.*" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="6.0.1" />
+    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.*" />
+  </ItemGroup>
+
+</Project>

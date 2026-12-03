@@ -1,0 +1,65 @@
+﻿@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+    ViewData["NoIndex"] = true;
+}
+<div class="auth-wrap">
+    <div class="container">
+        <div class="auth-card mx-auto" style="max-width:980px">
+            <div class="row g-0">
+                <div class="col-md-5 auth-side d-none d-md-flex flex-column justify-content-between">
+                    <div>
+                        <span class="brand-mark mb-4"><i class="bi bi-car-front-fill"></i></span>
+                        <h2 class="h3">Create your account</h2>
+                        <p>Browsing is always free. An account lets you save cars and keep track of every enquiry you send.</p>
+                    </div>
+                    <p class="small mb-0 position-relative" style="z-index:1"><i class="bi bi-shield-lock me-1"></i>We never share your details with anyone else.</p>
+                </div>
+                <div class="col-md-7 p-4 p-lg-5">
+                    <h1 class="h3 mb-4">Create an account</h1>
+                    <form id="registerForm" asp-route-returnUrl="@Model.ReturnUrl" method="post" novalidate>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label asp-for="Input.FullName" class="form-label"></label>
+                                <input asp-for="Input.FullName" class="form-control" autocomplete="name" aria-required="true" />
+                                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Input.Email" class="form-label"></label>
+                                <input asp-for="Input.Email" class="form-control" autocomplete="email" aria-required="true" placeholder="name@example.com" />
+                                <span asp-validation-for="Input.Email" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Input.PhoneNumber" class="form-label"></label>
+                                <input asp-for="Input.PhoneNumber" class="form-control" type="tel" autocomplete="tel" aria-required="true" placeholder="07700 900123" />
+                                <span asp-validation-for="Input.PhoneNumber" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Input.Password" class="form-label"></label>
+                                <input asp-for="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" />
+                                <span asp-validation-for="Input.Password" class="text-danger"></span>
+                                <div class="form-text">At least 8 characters.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Input.ConfirmPassword" class="form-label"></label>
+                                <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" />
+                                <span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
+                            </div>
+                            <div class="col-12">
+                                <p class="small text-muted-2 mb-3">By creating an account you agree to us storing your details to run your account. See our <a asp-area="" asp-controller="Home" asp-action="Privacy">privacy notice</a>.</p>
+                                <button id="registerSubmit" type="submit" class="btn btn-primary btn-lg w-100" data-loading-text="Creating account...">Create account</button>
+                            </div>
+                        </div>
+                    </form>
+                    <p class="text-center mt-4 mb-0 small">Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold">Sign in</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

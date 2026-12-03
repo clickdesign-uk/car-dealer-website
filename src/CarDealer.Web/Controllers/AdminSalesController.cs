@@ -12,7 +12,7 @@ namespace CarDealer.Web.Controllers;
 /// Sales and commission. The owner sees every seller's sales for a month and marks commission as paid;
 /// a dealer or private seller sees their own sales and what they owe.
 /// </summary>
-[Authorize]
+[Authorize(Roles = AppRoles.AdminOrStaff)]
 [Route("admin/sales")]
 public class AdminSalesController(AppDbContext db, CurrentUser me) : Controller
 {

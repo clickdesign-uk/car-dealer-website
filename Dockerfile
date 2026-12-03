@@ -4,6 +4,7 @@
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+COPY src/CarDealer.Core/CarDealer.Core.csproj src/CarDealer.Core/
 COPY src/CarDealer.Web/CarDealer.Web.csproj src/CarDealer.Web/
 RUN dotnet restore src/CarDealer.Web/CarDealer.Web.csproj
 COPY src/ src/

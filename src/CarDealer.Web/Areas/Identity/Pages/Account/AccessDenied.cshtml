@@ -1,0 +1,23 @@
+@page
+@model AccessDeniedModel
+@{
+    ViewData["Title"] = "Not available";
+    ViewData["NoIndex"] = true;
+    var staff = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff);
+}
+<section class="page-header"><div class="container"><h1 class="mb-0">This page isn't available to you</h1></div></section>
+<div class="container py-5" style="max-width:640px">
+    <div class="content-card text-center">
+        <div class="thanks-icon mb-3" style="background:#fdecee;color:#d62839"><i class="bi bi-shield-lock"></i></div>
+        @if (staff)
+        {
+            <p>Your login doesn't include this part of the website. Customer pages (saved cars, My account) need a customer account.</p>
+            <a href="/admin" class="btn btn-primary">Back to the admin</a>
+        }
+        else
+        {
+            <p>This part of the website is for the dealership's staff. You're signed in with a customer account.</p>
+            <a href="/my-account" class="btn btn-primary">Go to My account</a>
+        }
+    </div>
+</div>

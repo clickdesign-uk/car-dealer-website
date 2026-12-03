@@ -1,8 +1,10 @@
 @model Car
+@inject CarDealer.Web.Services.CurrentCustomer Customer
 @{
     var photo = Model.Photos.OrderBy(p => p.SortOrder).FirstOrDefault();
     var url = Url.Action("Details", "Cars", new { id = Model.Id, slug = Model.Slug });
     var eager = ViewData["Eager"] is true;
+    var saved = (await Customer.SavedCarIdsAsync()).Contains(Model.Id);
 }
 <article class="vcard">
     <a href="@url" class="vcard-media" tabindex="-1" aria-hidden="true">
@@ -35,6 +37,9 @@
             <span class="vbadge vbadge-new">ULEZ</span>
         }
     </div>
+    <button type="button" class="fav-btn @(saved ? "active" : "")" data-car-id="@Model.Id" aria-pressed="@(saved ? "true" : "false")" aria-label="Save @Model.Title">
+        <i class="bi bi-heart"></i>
+    </button>
     <div class="vcard-body">
         <h3 class="vcard-title"><a href="@url">@Model.Year @Model.Make @Model.Model</a></h3>
         <div class="vcard-sub">@(Model.Variant ?? Model.BodyType.DisplayName())@(Model.Colour is null ? "" : " · " + Model.Colour)</div>

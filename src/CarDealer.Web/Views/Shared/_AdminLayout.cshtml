@@ -1,5 +1,5 @@
 @inject Microsoft.Extensions.Options.IOptions<DealerOptions> DealerSettings
-@inject CarDealer.Web.Data.AppDbContext Db
+@inject CarDealer.Core.Data.AppDbContext Db
 @inject CarDealer.Web.Services.Branding Branding
 @inject CarDealer.Web.Services.CurrentUser Me
 @using Microsoft.EntityFrameworkCore
@@ -16,7 +16,8 @@
     var pendingSellers = market && isOwner ? Db.Sellers.Count(x => x.Status == SellerStatus.Pending) : 0;
     var carsLabel = isPrivate ? "My adverts" : isOwner ? "All cars" : "My cars";
     var adminLabel = isOwner ? (market ? "Marketplace admin" : "Dealer admin") : isPrivate ? "Seller account" : "Dealer account";
-    var userName = User.Identity?.Name ?? "Admin";
+    var userName = Me.DisplayName;
+    var isAdmin = Me.IsAdmin;
     string Active(string c, string? a = null) => controller == c && (a is null || action == a) ? "active" : "";
 }
 <!DOCTYPE html>
@@ -47,17 +48,23 @@
 <body class="admin">
     <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
         <div class="sheet-grabber d-lg-none" data-sidebar-close aria-hidden="true"></div>
-        <a asp-controller="AdminCars" asp-action="Index" class="brand">
+        <a asp-controller="AdminDashboard" asp-action="Index" class="brand">
             <span class="brand-mark"><i class="bi bi-car-front-fill"></i></span>
             <span>@dealer.Name<small>@adminLabel</small></span>
         </a>
         <nav class="admin-nav">
+            <a asp-controller="AdminDashboard" asp-action="Index" class="@Active("admindashboard")"><i class="bi bi-speedometer2"></i>Dashboard</a>
             <div class="nav-section">@(isPrivate ? "Selling" : "Stock")</div>
             <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" && action is "index" or "edit" ? "active" : "")"><i class="bi bi-car-front"></i>@carsLabel</a>
             <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i>@(isPrivate ? "Advertise a car" : "Add a car")</a>
             @if (!isPrivate)
             {
                 <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i>Import / export</a>
+            }
+            @if (isOwner)
+            {
+                <a asp-controller="AdminCatalogue" asp-action="Brands" class="@Active("admincatalogue")"><i class="bi bi-diagram-3"></i>Brands &amp; models</a>
+                <a asp-controller="AdminFeatures" asp-action="Index" class="@Active("adminfeatures")"><i class="bi bi-stars"></i>Features</a>
             }
             @if (market)
             {
@@ -91,17 +98,27 @@
                     <span class="badge rounded-pill bg-primary">@newEnquiries</span>
                 }
             </a>
+            @if (isOwner)
+            {
+                <a asp-controller="AdminCustomers" asp-action="Index" class="@Active("admincustomers")"><i class="bi bi-person-lines-fill"></i>Customers</a>
+            }
 
             <div class="nav-section">Settings</div>
             @if (isOwner)
             {
-                <a asp-controller="AdminBranding" asp-action="Index" class="@Active("adminbranding")"><i class="bi bi-palette"></i>Logo &amp; branding</a>
+                @if (isAdmin)
+                {
+                    <a asp-controller="AdminSettings" asp-action="Index" class="@Active("adminsettings")"><i class="bi bi-sliders"></i>Website settings</a>
+                    <a asp-controller="AdminAbout" asp-action="Index" class="@Active("adminabout")"><i class="bi bi-file-text"></i>About us page</a>
+                    <a asp-controller="AdminBranding" asp-action="Index" class="@Active("adminbranding")"><i class="bi bi-palette"></i>Logo &amp; branding</a>
+                    <a asp-controller="AdminTestimonials" asp-action="Index" class="@Active("admintestimonials")"><i class="bi bi-chat-quote"></i>Reviews</a>
+                }
             }
             else
             {
                 <a asp-controller="AdminProfile" asp-action="Index" class="@Active("adminprofile")"><i class="bi bi-person-vcard"></i>My details</a>
             }
-            @if (!isPrivate)
+            @if (!isPrivate && isAdmin)
             {
                 <a asp-controller="AdminUsers" asp-action="Index" class="@Active("adminusers")"><i class="bi bi-people"></i>Staff logins</a>
             }
@@ -114,7 +131,7 @@
             <span class="avatar" style="width:36px;height:36px">@userName[..1].ToUpperInvariant()</span>
             <div class="flex-grow-1 small lh-sm overflow-hidden">
                 <div class="text-white fw-semibold text-truncate">@userName</div>
-                <div class="text-truncate">Car Dealer Website @("v" + typeof(CarDealer.Web.Models.Car).Assembly.GetName().Version?.ToString(3))</div>
+                <div class="text-truncate">@(isAdmin ? "Administrator" : "Staff") · v@(typeof(Program).Assembly.GetName().Version?.ToString(3))</div>
             </div>
             <form method="post" asp-controller="AdminAccount" asp-action="Logout" class="m-0">
                 <button type="submit" class="btn btn-sm btn-ghost text-white-50" title="Log out" aria-label="Log out" data-no-loading="1"><i class="bi bi-box-arrow-right"></i></button>
@@ -127,7 +144,7 @@
         <partial name="_DemoBanner" />
         <header class="admin-topbar">
             <button class="btn btn-light btn-icon d-none d-md-inline-flex d-lg-none" type="button" data-sidebar-toggle aria-label="Open menu" aria-controls="adminSidebar"><i class="bi bi-list"></i></button>
-            <a asp-controller="AdminCars" asp-action="Index" class="app-mark d-md-none" aria-label="All cars"><span class="brand-mark"><i class="bi bi-car-front-fill"></i></span></a>
+            <a asp-controller="AdminDashboard" asp-action="Index" class="app-mark d-md-none" aria-label="Dashboard"><span class="brand-mark"><i class="bi bi-car-front-fill"></i></span></a>
             <h1 class="flex-grow-1 text-truncate">@ViewData["Title"]</h1>
             <div class="topbar-actions d-flex gap-2">@await RenderSectionAsync("Actions", required: false)</div>
         </header>
@@ -140,14 +157,15 @@
                 </div>
             }
             <partial name="_AdminMessages" />
+            <div id="formErrors"><partial name="_ErrorSummary" model='""' /></div>
             @RenderBody()
         </main>
     </div>
 
     @* Phones and tablets: app-style bottom tab bar *@
     <nav class="app-tabbar d-lg-none" aria-label="Quick navigation">
-        <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" && action is "index" or "edit" ? "active" : "")"><i class="bi bi-car-front"></i><span>Cars</span></a>
-        <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i><span>Add car</span></a>
+        <a asp-controller="AdminDashboard" asp-action="Index" class="@Active("admindashboard")"><i class="bi bi-house-door"></i><span>Home</span></a>
+        <a asp-controller="AdminCars" asp-action="Index" class="@(controller == "admincars" ? "active" : "")"><i class="bi bi-car-front"></i><span>Cars</span></a>
         <a asp-controller="AdminEnquiries" asp-action="Index" class="@Active("adminenquiries")">
             <i class="bi bi-chat-left-text"></i><span>Enquiries</span>
             @if (newEnquiries > 0)
@@ -165,20 +183,27 @@
                 }
             </a>
         }
-        else if (market)
+        else if (isOwner)
         {
-            <a asp-controller="AdminSales" asp-action="Index" class="@Active("adminsales")"><i class="bi bi-cash-coin"></i><span>Sales</span></a>
+            <a asp-controller="AdminCustomers" asp-action="Index" class="@Active("admincustomers")"><i class="bi bi-person-lines-fill"></i><span>Customers</span></a>
         }
         else
         {
-            <a asp-controller="AdminImport" asp-action="Index" class="@Active("adminimport")"><i class="bi bi-filetype-csv"></i><span>Import</span></a>
+            <a asp-controller="AdminCars" asp-action="Create" class="@Active("admincars", "create")"><i class="bi bi-plus-circle"></i><span>Add car</span></a>
         }
         <button type="button" data-sidebar-toggle aria-controls="adminSidebar"><i class="bi bi-grid"></i><span>More</span></button>
     </nav>
 
+    <partial name="_ConfirmModal" />
+
+    @* Token for the drag-to-reorder requests made by admin.js *@
+    <form id="antiforgery" class="d-none" aria-hidden="true">@Html.AntiForgeryToken()</form>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/admin.js" asp-append-version="true"></script>
 </body>
 </html>

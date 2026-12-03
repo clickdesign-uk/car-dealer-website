@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 
 namespace CarDealer.Web.Controllers;
 
-[Authorize]
+[Authorize(Roles = AppRoles.AdminOrStaff)]
 [Route("admin/cars")]
 public class AdminCarsController(
     AppDbContext db,
@@ -32,20 +32,44 @@ public class AdminCarsController(
 
     // ---------------------------------------------------------------- list
 
-    // GET /admin/cars?status=Sold&seller=3
+    // GET /admin/cars?status=Sold&seller=3&search=golf&sort=price&pageSize=25&page=2
     [HttpGet("")]
-    public async Task<IActionResult> Index(CarStatus? status, int? seller)
+    public async Task<IActionResult> Index(CarStatus? status, int? seller, bool? active, string? search, string? sort, int? pageSize, int page = 1)
     {
         var query = me.Cars(db).AsNoTracking().Include(c => c.Photos).Include(c => c.Seller).AsQueryable();
         if (status is CarStatus s)
             query = query.Where(c => c.Status == s);
+        if (active is bool isActive)
+            query = query.Where(c => c.IsActive == isActive);
         if (me.IsOwner && seller is int sellerId)
             query = sellerId == 0 ? query.Where(c => c.SellerId == null) : query.Where(c => c.SellerId == sellerId);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            var reg = Car.NormaliseRegistration(term);
+            query = query.Where(c => c.Make.Contains(term) || c.Model.Contains(term) || (c.Variant != null && c.Variant.Contains(term))
+                                     || (reg.Length > 1 && c.Registration != null && c.Registration.Contains(reg))
+                                     || (c.Make + " " + c.Model).Contains(term));
+        }
+        query = ListSort.Normalize(sort) switch
+        {
+            ListSort.Newest => query.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id),
+            ListSort.Oldest => query.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id),
+            ListSort.NameAsc => query.OrderBy(c => c.Make).ThenBy(c => c.Model).ThenBy(c => c.Id),
+            ListSort.NameDesc => query.OrderByDescending(c => c.Make).ThenByDescending(c => c.Model).ThenByDescending(c => c.Id),
+            ListSort.PriceAsc => query.OrderBy(c => c.Price).ThenBy(c => c.Id),
+            ListSort.PriceDesc => query.OrderByDescending(c => c.Price).ThenByDescending(c => c.Id),
+            ListSort.IdAsc => query.OrderBy(c => c.Id),
+            ListSort.IdDesc => query.OrderByDescending(c => c.Id),
+            _ => query.OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id),
+        };
 
         ViewData["Status"] = status;
+        ViewData["Active"] = active;
         ViewData["SellerFilter"] = seller;
+        ViewData["Search"] = search;
         await AddFormDataAsync();
-        return View(await query.OrderByDescending(c => c.UpdatedAt).ToListAsync());
+        return View(await PagedList<Car>.CreateAsync(query, page, ListSort.NormalizePageSize(pageSize, 15)));
     }
 
     // ---------------------------------------------------------------- add
@@ -58,7 +82,7 @@ public class AdminCarsController(
     }
 
     [HttpPost("new")]
-    public async Task<IActionResult> Create([Bind(EditableFields)] Car input, int? listedBy)
+    public async Task<IActionResult> Create([Bind(EditableFields)] Car input, int? listedBy, int[]? featureIds, bool addPhotos = false)
     {
         Normalise(input);
         await CheckRegistrationIsFreeAsync(input, excludeId: null);
@@ -66,7 +90,7 @@ public class AdminCarsController(
             ModelState.AddModelError(string.Empty, $"The demo allows up to {demo.Value.MaxCars} cars. Delete one to add another - everything resets tonight.");
         if (!ModelState.IsValid)
         {
-            await AddFormDataAsync();
+            await AddFormDataAsync(featureIds);
             return View(input);
         }
 
@@ -76,14 +100,21 @@ public class AdminCarsController(
             input.Featured = false;
         input.Status = AllowedStatus(input.Status, current: null, seller, contentChanged: true);
         input.CreatedAt = input.UpdatedAt = DateTime.UtcNow;
+        input.CreatedBy = input.UpdatedBy = me.DisplayName;
+        input.Features = (await ValidFeatureIdsAsync(featureIds, current: null)).Select(f => new CarFeature { FeatureId = f }).ToList();
         db.Cars.Add(input);
         await db.SaveChangesAsync();
+        if (me.IsOwner)
+            await CarCatalogue.AddMissingAsync(db, [input]);
 
         logger.LogInformation("Car {CarId} added by {User}", input.Id, User.Identity?.Name);
         await NotifyIfWaitingForReviewAsync(input, seller, wasPending: false);
         TempData["Message"] = input.Status == CarStatus.Pending
-            ? "Advert saved. Now add some photos - we'll check it and put it live shortly."
-            : "Car added. Now add some photos.";
+            ? $"{input.Title} saved. We'll check the advert and put it live shortly."
+            : $"{input.Title} added.";
+        if (!addPhotos)
+            return RedirectToAction(nameof(Index));
+        TempData["Message"] += " Now add some photos.";
         return RedirectToAction(nameof(Edit), new { id = input.Id });
     }
 
@@ -92,17 +123,19 @@ public class AdminCarsController(
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Edit(int id)
     {
-        var car = await me.Cars(db).Include(c => c.Photos).Include(c => c.Seller).FirstOrDefaultAsync(c => c.Id == id);
+        var car = await me.Cars(db).Include(c => c.Photos).Include(c => c.Seller).Include(c => c.Features)
+            .AsSplitQuery().FirstOrDefaultAsync(c => c.Id == id);
         if (car is null)
             return NotFound();
-        await AddFormDataAsync();
+        await AddFormDataAsync(car.Features.Select(f => f.FeatureId));
         return View(car);
     }
 
     [HttpPost("{id:int}")]
-    public async Task<IActionResult> Edit(int id, [Bind(EditableFields)] Car input, int? listedBy, decimal? soldPrice)
+    public async Task<IActionResult> Edit(int id, [Bind(EditableFields)] Car input, int? listedBy, decimal? soldPrice, int[]? featureIds)
     {
-        var car = await me.Cars(db).Include(c => c.Photos).Include(c => c.Seller).FirstOrDefaultAsync(c => c.Id == id);
+        var car = await me.Cars(db).Include(c => c.Photos).Include(c => c.Seller).Include(c => c.Features)
+            .AsSplitQuery().FirstOrDefaultAsync(c => c.Id == id);
         if (car is null)
             return NotFound();
 
@@ -115,7 +148,12 @@ public class AdminCarsController(
             input.Seller = car.Seller;
             input.SellerId = car.SellerId;
             input.ReviewNote = car.ReviewNote;
-            await AddFormDataAsync();
+            input.IsActive = car.IsActive;
+            input.CreatedAt = car.CreatedAt;
+            input.CreatedBy = car.CreatedBy;
+            input.UpdatedAt = car.UpdatedAt;
+            input.UpdatedBy = car.UpdatedBy;
+            await AddFormDataAsync(featureIds);
             return View(input);
         }
 
@@ -125,6 +163,12 @@ public class AdminCarsController(
             input.Featured = car.Featured;
         CopyEditableFields(input, car);
 
+        // Equipment: keep what was ticked; a hidden feature stays on cars that already had it.
+        var wanted = await ValidFeatureIdsAsync(featureIds, car.Features.Select(f => f.FeatureId).ToList());
+        car.Features.RemoveAll(f => !wanted.Contains(f.FeatureId));
+        foreach (var fid in wanted.Where(fid => car.Features.All(f => f.FeatureId != fid)))
+            car.Features.Add(new CarFeature { CarId = id, FeatureId = fid });
+
         if (me.IsOwner && me.IsMarketplace)
         {
             car.SellerId = await ValidSellerIdAsync(listedBy);
@@ -132,18 +176,21 @@ public class AdminCarsController(
         }
         ApplyStatus(car, AllowedStatus(requested, car.Status, car.Seller, contentChanged: true), soldPrice);
         car.UpdatedAt = DateTime.UtcNow;
+        car.UpdatedBy = me.DisplayName;
         await db.SaveChangesAsync();
+        if (me.IsOwner)
+            await CarCatalogue.AddMissingAsync(db, [car]);
 
         await NotifyIfWaitingForReviewAsync(car, car.Seller, wasPending);
         TempData["Message"] = car.Status == CarStatus.Pending && !me.IsOwner
-            ? "Changes saved. We'll check the advert and put it live shortly."
-            : "Changes saved.";
-        return RedirectToAction(nameof(Edit), new { id });
+            ? $"{car.Title} saved. We'll check the advert and put it live shortly."
+            : $"{car.Title} saved.";
+        return RedirectToAction(nameof(Index));
     }
 
     // POST /admin/cars/5/status  (quick Available / Reserved / Sold buttons)
     [HttpPost("{id:int}/status")]
-    public async Task<IActionResult> SetStatus(int id, CarStatus status, decimal? soldPrice, string? returnTo)
+    public async Task<IActionResult> SetStatus(int id, CarStatus status, decimal? soldPrice, string? returnTo, string? returnUrl)
     {
         var car = await me.Cars(db).Include(c => c.Seller).FirstOrDefaultAsync(c => c.Id == id);
         if (car is null)
@@ -152,16 +199,52 @@ public class AdminCarsController(
         var wasPending = car.Status == CarStatus.Pending;
         ApplyStatus(car, AllowedStatus(status, car.Status, car.Seller, contentChanged: false), soldPrice);
         car.UpdatedAt = DateTime.UtcNow;
+        car.UpdatedBy = me.DisplayName;
         await db.SaveChangesAsync();
         await NotifyIfWaitingForReviewAsync(car, car.Seller, wasPending);
 
         TempData["Message"] = car.Status == CarStatus.Sold && car.SoldPrice is decimal sp
             ? $"{car.Title} marked as sold for {sp.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))}."
             : $"{car.Title} marked as {car.Status.DisplayName().ToLowerInvariant()}.";
-        return returnTo == "edit" ? RedirectToAction(nameof(Edit), new { id }) : RedirectToAction(nameof(Index));
+        if (returnTo == "edit")
+            return RedirectToAction(nameof(Edit), new { id });
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
     }
 
+    /// <summary>Takes a car off the website (or puts it back) without changing its status.</summary>
+    [HttpPost("{id:int}/active")]
+    public async Task<IActionResult> SetActive(int id, bool active, string? returnUrl)
+    {
+        var car = await me.Cars(db).FirstOrDefaultAsync(c => c.Id == id);
+        if (car is null)
+            return NotFound();
+        car.IsActive = active;
+        car.UpdatedAt = DateTime.UtcNow;
+        car.UpdatedBy = me.DisplayName;
+        await db.SaveChangesAsync();
+        TempData["Message"] = active
+            ? $"{car.Title} is active again."
+            : $"{car.Title} is deactivated: it's hidden from the website until you activate it.";
+        return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Edit), new { id });
+    }
+
+    // GET /admin/cars/catalogue  ->  [{ name: "Ford", models: [{ name: "Fiesta", variants: [...] }] }]  for the dropdowns
+    [HttpGet("catalogue")]
+    public async Task<IActionResult> Catalogue()
+    {
+        var brands = await db.CarBrands.AsNoTracking().Where(b => b.IsActive).OrderBy(b => b.Name)
+            .Include(b => b.Models.Where(m => m.IsActive)).ThenInclude(m => m.Variants.Where(v => v.IsActive))
+            .AsSplitQuery().ToListAsync();
+        return Json(brands.Select(b => new
+        {
+            name = b.Name,
+            models = b.Models.OrderBy(m => m.Name).Select(m => new { name = m.Name, variants = m.Variants.Select(v => v.Name).Order() }),
+        }));
+    }
+
+    /// <summary>Only administrators delete cars (staff mark them as sold or draft instead).</summary>
     [HttpPost("{id:int}/delete")]
+    [AdminOnly]
     public async Task<IActionResult> Delete(int id)
     {
         var car = await me.Cars(db).FirstOrDefaultAsync(c => c.Id == id);
@@ -267,6 +350,26 @@ public class AdminCarsController(
         return RedirectToAction(nameof(Edit), new { id });
     }
 
+    // POST /admin/cars/5/photos/order  { "ids": [12, 9, 10] }  (drag and drop on the photo grid; first = main photo)
+    [HttpPost("{id:int}/photos/order")]
+    public async Task<IActionResult> ReorderPhotos(int id, [FromBody] ReorderRequest request)
+    {
+        if (!await me.Cars(db).AnyAsync(c => c.Id == id))
+            return NotFound();
+        var photos = await db.CarPhotos.Where(p => p.CarId == id).ToListAsync();
+        var order = 0;
+        foreach (var photoId in request.Ids.Distinct())
+        {
+            if (photos.FirstOrDefault(p => p.Id == photoId) is { } p)
+                p.SortOrder = order++;
+        }
+        // Any photo not in the list (e.g. added in another tab) goes to the end.
+        foreach (var p in photos.Where(p => !request.Ids.Contains(p.Id)).OrderBy(p => p.SortOrder))
+            p.SortOrder = order++;
+        await db.SaveChangesAsync();
+        return Ok();
+    }
+
     [HttpPost("{id:int}/photos/{photoId:int}/delete")]
     public async Task<IActionResult> DeletePhoto(int id, int photoId)
     {
@@ -352,16 +455,33 @@ public class AdminCarsController(
 
     // ---------------------------------------------------------------- helpers
 
-    private async Task AddFormDataAsync()
+    private async Task AddFormDataAsync(IEnumerable<int>? selectedFeatures = null)
     {
         var mySeller = await me.SellerAsync(db);
+        var selected = (selectedFeatures ?? []).ToHashSet();
         ViewData["IsOwner"] = me.IsOwner;
+        ViewData["IsAdmin"] = me.IsAdmin;
         ViewData["IsMarketplace"] = me.IsMarketplace;
         ViewData["NeedsReview"] = NeedsReview(mySeller);
+        ViewData["SelectedFeatures"] = selected;
+        // Active features, plus any hidden one this car already has (so saving doesn't silently drop it).
+        ViewData["Features"] = await db.Features.AsNoTracking()
+            .Where(f => f.IsActive || selected.Contains(f.Id))
+            .OrderBy(f => f.Group).ThenBy(f => f.SortOrder).ThenBy(f => f.Name).ToListAsync();
         if (me.IsOwner && me.IsMarketplace)
             ViewData["Sellers"] = await db.Sellers.AsNoTracking()
                 .Where(s => s.Status != SellerStatus.Suspended)
                 .OrderBy(s => s.Type).ThenBy(s => s.Name).ToListAsync();
+    }
+
+    /// <summary>Feature ids that exist and may be ticked: active ones, plus hidden ones the car already had.</summary>
+    private async Task<List<int>> ValidFeatureIdsAsync(int[]? requested, List<int>? current)
+    {
+        if (requested is null || requested.Length == 0)
+            return [];
+        var ids = requested.Distinct().ToList();
+        var had = current ?? [];
+        return await db.Features.Where(f => ids.Contains(f.Id) && (f.IsActive || had.Contains(f.Id))).Select(f => f.Id).ToListAsync();
     }
 
     /// <summary>The owner can list a car for any seller; 0 or empty = the site owner.</summary>

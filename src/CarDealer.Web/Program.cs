@@ -1,10 +1,9 @@
 using System.Threading.RateLimiting;
 using CarDealer.Web.Data;
-using CarDealer.Web.Models;
 using CarDealer.Web.Services;
 using CarDealer.Web.Services.VehicleData;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,6 +27,9 @@ builder.Services.AddControllersWithViews(o =>
     // Every form POST must carry the anti-forgery token (tag helper forms add it automatically).
     o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.Configure<DealerOptions>(builder.Configuration.GetSection("Dealer"));
+// Pages read IOptions<DealerOptions>: the configuration with the admin Settings page on top.
+builder.Services.AddSingleton<SiteSettingsStore>();
+builder.Services.AddSingleton<Microsoft.Extensions.Options.IOptions<DealerOptions>>(sp => sp.GetRequiredService<SiteSettingsStore>());
 builder.Services.Configure<SiteOptions>(builder.Configuration.GetSection("Site"));
 builder.Services.Configure<DvlaOptions>(builder.Configuration.GetSection("Dvla"));
 builder.Services.Configure<DvsaOptions>(builder.Configuration.GetSection("Dvsa"));
@@ -43,6 +45,7 @@ builder.Services.AddSingleton<EmailSender>();
 builder.Services.AddSingleton<SellerLogos>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CurrentUser>();
+builder.Services.AddScoped<CurrentCustomer>();
 builder.Services.AddMemoryCache();
 
 // ---- UK vehicle data (optional: only used when API keys are set) ----
@@ -58,36 +61,64 @@ builder.Services.AddHttpClient<MotHistoryClient>((sp, http) =>
 });
 builder.Services.AddScoped<VehicleLookupService>();
 
-// ---- Admin login (cookie) ----
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(o =>
+// ---- Sign in, register and roles (ASP.NET Core Identity) ----
+// One login system for everyone; the role decides what they can do: Admin, Staff (the admin area) or Customer.
+builder.Services.AddIdentity<ApplicationUser, IdentityRole<int>>(o =>
     {
-        o.LoginPath = "/admin/login";
-        o.LogoutPath = "/admin/logout";
-        o.AccessDeniedPath = "/admin/login";
-        o.Cookie.Name = "cardealer.admin";
-        o.Cookie.HttpOnly = true;
-        o.Cookie.SameSite = SameSiteMode.Lax;
-        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; // HTTPS-only on the live site
-        o.ExpireTimeSpan = TimeSpan.FromDays(14);
-        o.SlidingExpiration = true;
-        // Signs people out straight away if their login is removed or their password changes.
-        o.Events.OnValidatePrincipal = AdminSession.ValidateAsync;
-    });
+        o.User.RequireUniqueEmail = true;
+        // Length matters more than symbols: everyone needs at least 8 characters.
+        o.Password.RequiredLength = AppRoles.MinCustomerPasswordLength;
+        o.Password.RequireDigit = false;
+        o.Password.RequireLowercase = false;
+        o.Password.RequireUppercase = false;
+        o.Password.RequireNonAlphanumeric = false;
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        o.SignIn.RequireConfirmedAccount = false;
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddDefaultTokenProviders()
+    .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
+
+// Check the login on every request: removed or deactivated logins, changed passwords and suspended
+// sellers are signed out straight away, and role changes apply on the next page.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.LoginPath = "/Identity/Account/Login";
+    o.LogoutPath = "/Identity/Account/Logout";
+    o.AccessDeniedPath = "/Identity/Account/AccessDenied";
+    o.Cookie.Name = "cardealer.auth";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest; // HTTPS-only on the live site
+    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    o.SlidingExpiration = true;
+    o.Events.OnValidatePrincipal = SignInCheck.ValidateAsync;
+});
+builder.Services.AddRazorPages(o => o.Conventions.AuthorizeAreaFolder("Identity", "/Account/Manage"));
 builder.Services.AddAuthorization();
 
 // At most 5 login attempts per minute from one IP address.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Only form posts count, so opening the sign-in page is never blocked.
+    // RateLimits:LoginPerMinute / RateLimits:EnquiriesPer10Minutes change the limits (the automated tests raise them).
+    var loginLimit = builder.Configuration.GetValue("RateLimits:LoginPerMinute", 5);
+    var enquiryLimit = builder.Configuration.GetValue("RateLimits:EnquiriesPer10Minutes", 5);
+    o.AddPolicy("login", context => HttpMethods.IsGet(context.Request.Method)
+        ? RateLimitPartition.GetNoLimiter("get")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = loginLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 
     // At most 5 enquiries per 10 minutes from one IP address (stops spam floods).
-    o.AddPolicy("enquiry", context => RateLimitPartition.GetFixedWindowLimiter(
-        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+    o.AddPolicy("enquiry", context => HttpMethods.IsGet(context.Request.Method)
+        ? RateLimitPartition.GetNoLimiter("get")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = enquiryLimit, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
 });
 
 // Behind Nginx: trust the X-Forwarded-* headers so the app knows the request was HTTPS
@@ -103,16 +134,25 @@ app.UseForwardedHeaders();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
-    AdminSeeder.EnsureFirstAdmin(db, app.Configuration, app.Logger);
+    // Database:Migrate = false creates the tables straight from the model instead (used by the automated tests).
+    if (app.Configuration.GetValue("Database:Migrate", true))
+        db.Database.Migrate();
+    else
+        db.Database.EnsureCreated();
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    await AdminSeeder.EnsureRolesAsync(scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<int>>>());
+    await AdminSeeder.EnsureFirstAdminAsync(db, userManager, app.Configuration, app.Logger);
+    ContentSeed.EnsureDefaultFeatures(db);
     var demo = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<DemoOptions>>().Value;
     if (demo.Enabled)
-        DemoReset.EnsureDemoAdmin(db, demo);
+        await DemoReset.EnsureDemoAdminAsync(userManager, demo);
     var preview = app.Configuration.GetValue<bool>("Preview:Enabled");
     var photoStorage = scope.ServiceProvider.GetRequiredService<PhotoStorage>();
     if (demo.Enabled || preview || app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("SampleData:Enabled"))
     {
         SeedData.AddSampleCars(db, photoStorage);
+        ContentSeed.AddSampleTestimonials(db);
+        ContentSeed.AddSampleSettings(db, app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<DealerOptions>>().CurrentValue);
         if (app.Configuration.GetValue<bool>("Marketplace:Enabled"))
             SeedData.AddSampleSellers(db);
     }
@@ -121,6 +161,8 @@ using (var scope = app.Services.CreateScope())
         // Beta preview turned off: the site is live, so the example cars go.
         app.Logger.LogInformation("Removed {Count} example cars now the preview is over", removed);
     }
+
+    await CarCatalogue.EnsureSeededAsync(db); // after the sample cars, so their names are in the dropdowns too
 
     // Privacy: don't keep buyers' messages for ever (default 12 months, set Enquiries:RetentionMonths).
     var months = app.Configuration.GetValue("Enquiries:RetentionMonths", 12);
@@ -150,5 +192,9 @@ app.MapControllerRoute(
         name: "default",
         pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
+app.MapRazorPages(); // the Identity account pages (Areas/Identity)
 
 app.Run();
+
+/// <summary>Lets the automated tests start the whole website (WebApplicationFactory).</summary>
+public partial class Program;

@@ -1,0 +1,147 @@
+@model PagedList<CarDealer.Web.Controllers.CatalogueRow>
+@using CarDealer.Web.Controllers
+@inject CurrentUser Me
+@{
+    Layout = "_AdminLayout";
+    var kind = (CatalogueKind)ViewData["Kind"]!;
+    var one = kind.ToString().ToLowerInvariant();
+    ViewData["Title"] = kind + "s";
+    var parents = (List<KeyValuePair<int, string>>)ViewData["Parents"]!;
+    var parent = ViewData["Parent"] as int?;
+    var parentLabel = kind == CatalogueKind.Model ? "Brand" : "Model";
+    var childKind = kind == CatalogueKind.Brand ? "models" : "variants";
+    var canReorder = ViewData["CanReorder"] is true;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var deleteText = kind == CatalogueKind.Variant ? "It will no longer be offered when adding a car." : $"Its {childKind} are deleted too.";
+    var toolbar = new ListToolbarModel(ViewData["Search"] as string, Model.TotalCount, Model.TotalCount == 1 ? one : one + "s", "Search " + one + "s",
+        ListSort.OrderedOptions(kind == CatalogueKind.Brand ? "Display order" : parentLabel + " & name"), Model.PageSize);
+}
+@section Actions {
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#itemModal"><i class="bi bi-plus-lg me-1"></i>Add @one</button>
+}
+<div class="status-tabs mb-3">
+    <a href="/admin/brands" class="@(kind == CatalogueKind.Brand ? "active" : "")">Brands</a>
+    <a href="/admin/models" class="@(kind == CatalogueKind.Model ? "active" : "")">Models</a>
+    <a href="/admin/variants" class="@(kind == CatalogueKind.Variant ? "active" : "")">Variants</a>
+</div>
+@if (parents.Count > 0)
+{
+    <form method="get" class="d-flex gap-2 align-items-center mb-3" style="max-width:420px">
+        <label for="parent" class="small fw-semibold">@parentLabel</label>
+        <select id="parent" name="parent" class="form-select form-select-sm" data-autosubmit>
+            <option value="">All</option>
+            @foreach (var x in parents)
+            {
+                <option value="@x.Key" selected="@(x.Key == parent)">@x.Value</option>
+            }
+        </select>
+    </form>
+}
+<div class="a-card">
+    <div class="a-card-header"><partial name="_ListToolbar" model="toolbar" /></div>
+    <div class="reorder-hint">
+        <i class="bi bi-info-circle me-1"></i>These fill the Brand, Model and Variant dropdowns when you add a car. New names typed on a car are added here automatically.
+        @if (canReorder)
+        {
+            <span>Drag by the <i class="bi bi-grip-vertical"></i> handle to set the order under "Top manufacturers".</span>
+        }
+    </div>
+    <div class="table-responsive">
+        <table class="table a-table">
+            <thead>
+                <tr>
+                    @if (canReorder)
+                    {
+                        <th style="width:36px"></th>
+                    }
+                    <th>@kind</th>
+                    @if (kind != CatalogueKind.Brand)
+                    {
+                        <th>@parentLabel</th>
+                    }
+                    @if (kind != CatalogueKind.Variant)
+                    {
+                        <th class="text-center">@(kind == CatalogueKind.Brand ? "Models" : "Variants")</th>
+                    }
+                    <th class="text-center">Cars</th><th>Status</th><th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody data-reorder-url="/admin/brands/order" data-offset="@((Model.Page - 1) * Model.PageSize)" data-reorder-enabled="@(canReorder ? "true" : "false")">
+                @foreach (var r in Model.Items)
+                {
+                    var edit = System.Text.Json.JsonSerializer.Serialize(new { id = r.Id, name = r.Name, parentId = r.ParentId, isActive = r.IsActive });
+                    <tr data-id="@r.Id">
+                        @if (canReorder)
+                        {
+                            <td><span class="drag-handle" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span></td>
+                        }
+                        <td class="fw-semibold text-ink">@r.Name</td>
+                        @if (kind != CatalogueKind.Brand)
+                        {
+                            <td>@r.ParentName</td>
+                        }
+                        @if (kind != CatalogueKind.Variant)
+                        {
+                            <td class="text-center"><a href="/admin/@(childKind)?parent=@r.Id">@r.Children</a></td>
+                        }
+                        <td class="text-center">@r.CarCount</td>
+                        <td><span class="badge @(r.IsActive ? "text-bg-success" : "text-bg-secondary")">@(r.IsActive ? "Shown" : "Hidden")</span></td>
+                        <td>
+                            <div class="table-actions">
+                                <button type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#itemModal" data-edit="@edit" title="Edit" aria-label="Edit @r.Name"><i class="bi bi-pencil"></i></button>
+                                @if (Me.IsAdmin)
+                                {
+                                    <form method="post" asp-action="Delete" asp-route-kind="@kind" asp-route-id="@r.Id" class="m-0" data-confirm="@deleteText" data-confirm-title="Delete @r.Name?" data-confirm-ok="Delete" data-confirm-style="danger">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button class="btn btn-ghost text-danger" title="Delete" aria-label="Delete @r.Name" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.TotalCount == 0)
+                {
+                    <tr class="empty-row"><td colspan="7" class="text-center text-muted-2">Nothing found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_AdminPager" model="new PagerModel(Model.Page, Model.TotalPages, Model.FirstItemIndex, Model.LastItemIndex, Model.TotalCount)" />
+</div>
+
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true" data-modal-form data-add-title="Add @one" data-edit-title="Edit @one">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" asp-action="Save" asp-route-kind="@kind" class="modal-content border-0" style="border-radius:16px">
+            <div class="modal-header"><h5 class="modal-title">Add @one</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body d-grid gap-3">
+                <input type="hidden" name="id" value="0" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                @if (parents.Count > 0)
+                {
+                    <div>
+                        <label class="form-label" for="itemParent">@parentLabel</label>
+                        <select id="itemParent" name="parentId" class="form-select">
+                            @foreach (var x in parents)
+                            {
+                                <option value="@x.Key" selected="@(x.Key == parent)">@x.Value</option>
+                            }
+                        </select>
+                        <div class="form-text">Only used when adding. An existing @one stays where it is.</div>
+                    </div>
+                }
+                <div>
+                    <label class="form-label" for="itemName">Name</label>
+                    <input id="itemName" name="name" class="form-control" maxlength="@(kind == CatalogueKind.Variant ? 100 : 50)" required />
+                    <div class="form-text">Renaming also renames it on your cars.</div>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="itemActive" name="isActive" value="true" checked />
+                    <input type="hidden" name="isActive" value="false" />
+                    <label class="form-check-label" for="itemActive">Shown in the dropdowns</label>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>

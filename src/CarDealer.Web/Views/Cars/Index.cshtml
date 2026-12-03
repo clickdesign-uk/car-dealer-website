@@ -1,23 +1,28 @@
 @model CarListViewModel
 @{
     ViewData["Title"] = "Used cars for sale";
-    ViewData["Description"] = $"Browse {Model.Total} used cars for sale. Filter by make, price, mileage, fuel and gearbox.";
+    ViewData["Description"] = $"Browse {Model.Total} used cars for sale. Filter by brand, price, mileage, fuel and gearbox.";
     var s = Model.Search;
     var uk = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
-    int[] prices = [3000, 5000, 7500, 10000, 12500, 15000, 20000, 25000, 30000, 40000];
-    int[] mileages = [10000, 20000, 30000, 40000, 50000, 60000, 80000, 100000];
-    var thisYear = DateTime.UtcNow.Year;
     var dealers = ViewData["Dealers"] as List<KeyValuePair<string, string>> ?? new List<KeyValuePair<string, string>>();
-    var hasPrivate = Model.Cars.Any(c => c.Seller is { IsDealer: false }) || s.SellerType is not null;
     var dealerName = dealers.FirstOrDefault(d => d.Key == s.Dealer).Value;
 
     // Chips for the filters in use, each with a link that removes just that filter.
     var chips = new List<(string Label, string Key)>();
     if (!string.IsNullOrWhiteSpace(s.Keyword)) chips.Add(($"\"{s.Keyword}\"", nameof(s.Keyword)));
     if (!string.IsNullOrWhiteSpace(s.Make)) chips.Add((s.Make, nameof(s.Make)));
+    if (!string.IsNullOrWhiteSpace(s.Model)) chips.Add((s.Model, nameof(s.Model)));
+    if (!string.IsNullOrWhiteSpace(s.Variant)) chips.Add((s.Variant, nameof(s.Variant)));
+    if (s.MinPrice is decimal minP) chips.Add(($"From {minP.ToString("C0", uk)}", nameof(s.MinPrice)));
     if (s.MaxPrice is decimal mp) chips.Add(($"Up to {mp.ToString("C0", uk)}", nameof(s.MaxPrice)));
     if (s.MaxMileage is int mm) chips.Add(($"Under {mm.ToString("N0", uk)} miles", nameof(s.MaxMileage)));
     if (s.MinYear is int my) chips.Add(($"{my} or newer", nameof(s.MinYear)));
+    if (s.MaxYear is int maxY) chips.Add(($"{maxY} or older", nameof(s.MaxYear)));
+    if (s.BodyType is BodyType bt) chips.Add((bt.DisplayName(), nameof(s.BodyType)));
+    if (s.MinEngine is int e1) chips.Add(($"{e1:N0}cc or more", nameof(s.MinEngine)));
+    if (s.MaxEngine is int e2) chips.Add(($"Up to {e2:N0}cc", nameof(s.MaxEngine)));
+    if (!string.IsNullOrWhiteSpace(s.Colour)) chips.Add((s.Colour, nameof(s.Colour)));
+    if (s.Ulez) chips.Add(("ULEZ compliant", nameof(s.Ulez)));
     if (s.FuelType is FuelType ft) chips.Add((ft.DisplayName(), nameof(s.FuelType)));
     if (s.Transmission is Transmission tr) chips.Add((tr.DisplayName(), nameof(s.Transmission)));
     if (s.SellerType is SellerType st) chips.Add((st == SellerType.Dealer ? "Dealers only" : "Private sellers", nameof(s.SellerType)));
@@ -27,6 +32,8 @@
     {
         var d = Model.RouteFor(1);
         d.Remove(key);
+        if (key == nameof(s.Make)) { d.Remove(nameof(s.Model)); d.Remove(nameof(s.Variant)); }
+        if (key == nameof(s.Model)) { d.Remove(nameof(s.Variant)); }
         d.Remove(nameof(s.Page));
         return d;
     }
@@ -53,106 +60,12 @@
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#filters" aria-label="Close"></button>
                 </div>
                 <div class="offcanvas-body p-lg-0">
-                    <form method="get" asp-controller="Cars" asp-action="Index" id="filterForm" class="filter-card w-100 d-grid gap-3">
-                        <div>
-                            <label class="form-label" for="Keyword">Search</label>
-                            <input class="form-control" id="Keyword" name="Keyword" value="@s.Keyword" placeholder="e.g. Golf, Qashqai">
-                        </div>
-                        <div>
-                            <label class="form-label" for="Make">Make</label>
-                            <select class="form-select" id="Make" name="Make">
-                                <option value="">Any make</option>
-                                @foreach (var make in Model.Makes)
-                                {
-                                    <option value="@make" selected="@(make == s.Make)">@make</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="form-label" for="MaxPrice">Max price</label>
-                            <select class="form-select" id="MaxPrice" name="MaxPrice">
-                                <option value="">Any</option>
-                                @foreach (var p in prices)
-                                {
-                                    <option value="@p" selected="@(s.MaxPrice == p)">@(((decimal)p).ToString("C0", uk))</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="form-label" for="MaxMileage">Max mileage</label>
-                            <select class="form-select" id="MaxMileage" name="MaxMileage">
-                                <option value="">Any</option>
-                                @foreach (var m in mileages)
-                                {
-                                    <option value="@m" selected="@(s.MaxMileage == m)">@(m.ToString("N0", uk)) miles</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="form-label" for="MinYear">From year</label>
-                            <select class="form-select" id="MinYear" name="MinYear">
-                                <option value="">Any</option>
-                                @for (var y = thisYear; y >= thisYear - 20; y--)
-                                {
-                                    <option value="@y" selected="@(s.MinYear == y)">@y</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="form-label" for="FuelType">Fuel</label>
-                            <select class="form-select" id="FuelType" name="FuelType">
-                                <option value="">Any</option>
-                                @foreach (var f in Enum.GetValues<FuelType>())
-                                {
-                                    <option value="@f" selected="@(s.FuelType == f)">@f.DisplayName()</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <label class="form-label" for="Transmission">Gearbox</label>
-                            <select class="form-select" id="Transmission" name="Transmission">
-                                <option value="">Any</option>
-                                @foreach (var t in Enum.GetValues<Transmission>())
-                                {
-                                    <option value="@t" selected="@(s.Transmission == t)">@t.DisplayName()</option>
-                                }
-                            </select>
-                        </div>
-                        @if (dealers.Count > 0 || hasPrivate)
-                        {
-                            <div>
-                                <label class="form-label" for="SellerType">Sold by</label>
-                                <select class="form-select" id="SellerType" name="SellerType">
-                                    <option value="">Dealers and private sellers</option>
-                                    <option value="Dealer" selected="@(s.SellerType == SellerType.Dealer)">Dealers only</option>
-                                    <option value="Private" selected="@(s.SellerType == SellerType.Private)">Private sellers only</option>
-                                </select>
-                            </div>
-                        }
-                        @if (dealers.Count > 1)
-                        {
-                            <div>
-                                <label class="form-label" for="Dealer">Dealer</label>
-                                <select class="form-select" id="Dealer" name="Dealer">
-                                    <option value="">Any dealer</option>
-                                    @foreach (var d in dealers)
-                                    {
-                                        <option value="@d.Key" selected="@(d.Key == s.Dealer)">@d.Value</option>
-                                    }
-                                </select>
-                            </div>
-                        }
-                        <input type="hidden" name="Sort" value="@s.Sort" />
-                        <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-primary" data-no-loading="1"><i class="bi bi-funnel me-2"></i>Show cars</button>
-                            <a asp-controller="Cars" asp-action="Index" class="btn btn-light">Clear filters</a>
-                        </div>
-                    </form>
+                    <partial name="_Filters" model="Model" />
                 </div>
             </div>
         </div>
 
-        <div class="col-lg-9">
+        <div class="col-lg-9" id="results" aria-live="polite">
             <div class="results-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div class="d-flex align-items-center gap-2">
                     <button class="btn btn-light btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#filters" aria-controls="filters">
@@ -166,7 +79,7 @@
                         <input type="hidden" name="@kv.Key" value="@kv.Value" />
                     }
                     <label for="Sort" class="small text-muted-2 text-nowrap">Sort by</label>
-                    <select class="form-select form-select-sm" id="Sort" name="Sort" onchange="this.form.submit()">
+                    <select class="form-select form-select-sm" id="Sort" name="Sort" data-live-sort>
                         <option value="" selected="@(string.IsNullOrEmpty(s.Sort))">Newest first</option>
                         <option value="price-asc" selected="@(s.Sort == "price-asc")">Price: low to high</option>
                         <option value="price-desc" selected="@(s.Sort == "price-desc")">Price: high to low</option>
@@ -182,7 +95,7 @@
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     @foreach (var chip in chips)
                     {
-                        <span class="filter-chip">@chip.Label <a asp-controller="Cars" asp-action="Index" asp-all-route-data="@Without(chip.Key)" aria-label="Remove filter @chip.Label"><i class="bi bi-x-lg"></i></a></span>
+                        <span class="filter-chip">@chip.Label <a asp-controller="Cars" asp-action="Index" asp-all-route-data="@Without(chip.Key)" data-live-link aria-label="Remove filter @chip.Label"><i class="bi bi-x-lg"></i></a></span>
                     }
                 </div>
             }
@@ -214,16 +127,16 @@
                 <nav class="mt-4" aria-label="Pages">
                     <ul class="pagination justify-content-center flex-wrap">
                         <li class="page-item @(s.Page <= 1 ? "disabled" : "")">
-                            <a class="page-link" asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(Math.Max(1, s.Page - 1))" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a>
+                            <a class="page-link" data-live-link asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(Math.Max(1, s.Page - 1))" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a>
                         </li>
                         @for (var p = 1; p <= Model.TotalPages; p++)
                         {
                             <li class="page-item @(p == s.Page ? "active" : "")">
-                                <a class="page-link" asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(p)">@p</a>
+                                <a class="page-link" data-live-link asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(p)">@p</a>
                             </li>
                         }
                         <li class="page-item @(s.Page >= Model.TotalPages ? "disabled" : "")">
-                            <a class="page-link" asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(Math.Min(Model.TotalPages, s.Page + 1))" aria-label="Next page"><i class="bi bi-chevron-right"></i></a>
+                            <a class="page-link" data-live-link asp-controller="Cars" asp-action="Index" asp-all-route-data="@Model.RouteFor(Math.Min(Model.TotalPages, s.Page + 1))" aria-label="Next page"><i class="bi bi-chevron-right"></i></a>
                         </li>
                     </ul>
                 </nav>

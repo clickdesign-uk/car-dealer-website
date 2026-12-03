@@ -1,0 +1,107 @@
+@model PagedList<Testimonial>
+@{
+    ViewData["Title"] = "Reviews";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var canReorder = ViewData["CanReorder"] is true;
+    var offset = (Model.Page - 1) * Model.PageSize;
+    var toolbar = new ListToolbarModel(ViewData["Search"] as string, Model.TotalCount, Model.TotalCount == 1 ? "review" : "reviews",
+        "Search reviews", ListSort.OrderedOptions(), Model.PageSize);
+}
+@section Actions {
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#itemModal"><i class="bi bi-plus-lg me-1"></i>Add review</button>
+}
+<div class="a-card">
+    <div class="a-card-header">
+        <partial name="_ListToolbar" model="toolbar" />
+    </div>
+    <div class="reorder-hint">
+        <i class="bi bi-info-circle me-1"></i>Shown reviews appear on the home page, in this order.
+        @if (canReorder && Model.Items.Count > 1)
+        {
+            <span>Drag rows by the <i class="bi bi-grip-vertical"></i> handle to change it.</span>
+        }
+    </div>
+    <div class="table-responsive">
+        <table class="table a-table">
+            <thead><tr>@if (canReorder) { <th style="width:36px"></th> }<th>Customer</th><th>Review</th><th>Rating</th><th>Created</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody data-reorder-url="/admin/reviews/order" data-offset="@offset" data-reorder-enabled="@(canReorder ? "true" : "false")">
+                @foreach (var t in Model.Items)
+                {
+                    var edit = System.Text.Json.JsonSerializer.Serialize(new { id = t.Id, customerName = t.CustomerName, customerTitle = t.CustomerTitle, content = t.Content, rating = t.Rating.ToString(), isActive = t.IsActive });
+                    <tr data-id="@t.Id">
+                        @if (canReorder)
+                        {
+                            <td><span class="drag-handle" title="Drag to reorder" aria-label="Drag to reorder"><i class="bi bi-grip-vertical"></i></span></td>
+                        }
+                        <td><div class="fw-semibold text-ink">@t.CustomerName</div><div class="small text-muted-2">@t.CustomerTitle</div></td>
+                        <td class="small"><span class="text-truncate d-inline-block" style="max-width:420px">@t.Content</span></td>
+                        <td class="stars text-nowrap" aria-label="@t.Rating out of 5">@DisplayHelpers.Stars(t.Rating)</td>
+                        <td class="small text-muted-2 text-nowrap">@t.CreatedAt.UkDate()</td>
+                        <td>
+                            @if (t.IsActive)
+                            {
+                                <span class="badge text-bg-success">Shown</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-secondary">Hidden</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="table-actions">
+                                <button type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#itemModal" data-edit="@edit" title="Edit" aria-label="Edit review from @t.CustomerName"><i class="bi bi-pencil"></i></button>
+                                <form method="post" asp-action="Toggle" asp-route-id="@t.Id" class="m-0">
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button class="btn btn-ghost" title="@(t.IsActive ? "Hide" : "Show")" aria-label="@(t.IsActive ? "Hide" : "Show") review" data-no-loading="1"><i class="bi @(t.IsActive ? "bi-toggle-on text-success" : "bi-toggle-off")"></i></button>
+                                </form>
+                                <form method="post" asp-action="Delete" asp-route-id="@t.Id" class="m-0" data-confirm="The review from @t.CustomerName is removed from the website. This cannot be undone." data-confirm-title="Delete this review?" data-confirm-ok="Delete" data-confirm-style="danger">
+                                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                    <button class="btn btn-ghost text-danger" title="Delete" aria-label="Delete review" data-no-loading="1"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (Model.TotalCount == 0)
+                {
+                    <tr class="empty-row"><td colspan="7" class="text-center text-muted-2">No reviews yet. Add what your customers say about you - they're shown on the home page.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_AdminPager" model="new PagerModel(Model.Page, Model.TotalPages, Model.FirstItemIndex, Model.LastItemIndex, Model.TotalCount)" />
+</div>
+
+<div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true" data-modal-form data-add-title="Add review" data-edit-title="Edit review">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" asp-action="Save" class="modal-content border-0" style="border-radius:16px">
+            <div class="modal-header"><h5 class="modal-title">Add review</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <input type="hidden" name="id" value="0" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div class="row g-3">
+                    <div class="col-md-6"><label class="form-label" for="tName">Customer name</label><input id="tName" name="customerName" class="form-control" maxlength="100" required placeholder="e.g. Sarah J." /></div>
+                    <div class="col-md-6"><label class="form-label" for="tTitle">Line under the name</label><input id="tTitle" name="customerTitle" class="form-control" maxlength="120" placeholder="e.g. Bought a Ford Focus" /></div>
+                    <div class="col-12"><label class="form-label" for="tContent">Review</label><textarea id="tContent" name="content" class="form-control" rows="4" maxlength="1000" required></textarea></div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="tRating">Rating</label>
+                        <select id="tRating" name="rating" class="form-select">
+                            @for (var r = 5; r >= 1; r--)
+                            {
+                                <option value="@r">@DisplayHelpers.Stars(r) (@r)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="tActive" name="isActive" value="true" checked />
+                            <input type="hidden" name="isActive" value="false" />
+                            <label class="form-check-label" for="tActive">Show on the website</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
